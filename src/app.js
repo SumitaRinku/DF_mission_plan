@@ -1,5 +1,5 @@
 // 界面。所有进度在 A 里，改完就存、就重画。
-const KEY='df-s12-plan-v1', $=id=>document.getElementById(id);
+const KEY=`df-s${SEASON.id}-plan-v1`, $=id=>document.getElementById(id);
 const fresh=()=>({s:newState(),tick:{},map:null,log:[],msg:null,hist:[],ready:false,tab:'prog',look:null});
 let A=fresh(), saveOk=true;
 try{
@@ -19,13 +19,18 @@ let P=null, memo={k:'',v:null};
 
 // 后面几个阶段还要多少局
 function rest(){
-  const s=A.s, k=JSON.stringify([s.stage,s.want,s.avoid,s.cap,s.rate,STAGES.filter(x=>x.id>s.stage).map(st=>st.chains.map(c=>doneCount(s,c)))]);
-  if(memo.k!==k)memo={k,v:STAGES.filter(st=>st.id>s.stage).reduce((n,st)=>{const p=stageDone(s,st)?{list:[]}:plan(s,st.id);return n+(p.list?p.list.length:0)},0)};
+  const s=A.s, k=JSON.stringify(s);
+  const remaining=STAGES.filter(st=>st.id!==s.stage&&(st.pick||st.id>=actionId(s)));
+  if(memo.k!==k)memo={k,v:remaining.reduce((n,st)=>n+(stageDone(s,st)?0:plan(s,st.id).list?.length||0),0)};
   return memo.v;
 }
 
 function draw(){
   closePreview();
+  if(A.tab==='plan'&&needsContracts(A.s)){
+    selectTrack(A.s,contracts.id);touch();A.look=null;
+    A.msg=[...(A.msg||[]).filter(m=>!m.includes('下一局：')),'最终任务前，先完成收集者委托和命运契约。完成后可返回主线。'];save();
+  }
   P=plan(A.s,A.s.stage,A.map);
   if(!P.list||(A.map&&(!P.list[0]||P.list[0].m!==A.map))){A.map=null;P=plan(A.s,A.s.stage)}
   const key=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.f:null;
@@ -33,20 +38,24 @@ function draw(){
   const msg=(A.msg||[]).concat(saveOk?[]:['当前浏览器无法保存数据，关闭页面后进度将丢失。请通过“分享”备份进度码。']);
   $('msg').innerHTML=msg.length?`<div class="note"><div class="wrap"><ul>${msg.map(m=>`<li>${m}</li>`).join('')}</ul>${A.hist.length?'<button data-undo data-f="undo">撤销</button>':''}<button data-ok data-f="ok">关闭</button></div></div>`:'';
   $('view').innerHTML={plan:viewPlan,prog:viewProg,side:viewSide}[A.tab]();
-  $('next').innerHTML=A.ready?'':dock();
+  placeDetail();
+  $('next').innerHTML=dock();
   if(key){const el=document.querySelector(`[data-f="${CSS.escape(key)}"]`);if(el)el.focus({preventScroll:true})}
 }
 
 function dock(){
   if(A.tab==='plan')return '';
-  const p=A.tab==='prog';
-  return `<div class="dock"><div class="wrap"><p>${p?'填写当前阶段与各任务线进度。':'选择支线后生成规划，后续可随时调整。'}</p>${p?'<button class="go" data-go="side">下一步：支线意向</button>':'<button class="go" data-go="plan">生成规划</button>'}</div></div>`;
+  return `<div class="dock"><div class="wrap"><p>${stLabel(STAGE(A.s.stage))} · ${P.short?'可选任务不足，请调整意向':stageDone(A.s,STAGE(A.s.stage))?'已完成':`预计还需 ${P.list.length} 局`}</p>
+    <button data-undo ${A.hist.length?'':'disabled'}>撤销</button>
+    ${A.tab==='prog'?'<button data-tab="side">调整意向</button>':''}
+    <button class="go" data-go="plan">查看规划</button></div></div>`;
 }
 
 // ---------- 进图规划 ----------
 function viewPlan(){
   const st=STAGE(A.s.stage), g=P.list[0];
-  return `<div class="plan"><div class="stack">${offCard()}${shortCard(st)}${stageDone(A.s,st)?doneCard(st):g?runCard(g):offOnly()}${logCard()}</div>
+  const track=st.pick?`<div class="head"><h2>${st.label}</h2><button data-stage="${actionId(A.s)}">返回${STAGE(actionId(A.s)).label}</button></div>`:'';
+  return `<div class="plan"><div class="stack">${!stageDone(A.s,st)&&!needsContracts({...A.s,stage:actionId(A.s)})?track:''}${offCard()}${shortCard(st)}${stageDone(A.s,st)?doneCard(st):g?runCard(g):offOnly()}${logCard()}</div>
   <aside class="stack"><section>${boxCard()}</section><section><h2>后续行动</h2>${queue()}</section></aside></div>`;
 }
 function shortCard(st){
@@ -63,8 +72,11 @@ function offCard(){
 }
 const offOnly=()=>`<section class="finish"><h2>当前无需进图</h2><p>完成上方局外任务后，将继续生成规划。</p></section>`;
 function doneCard(st){
-  const nx=STAGES[st.id], tip=st.id===4?'游戏内将发放顶级安全箱赛季权限卡。据多份攻略，解锁 3×3 安全箱还需完成 2 次收集者委托与 2 项命运契约，以游戏内说明为准。':'';
-  return `<section class="finish"><h2>${nx?`${stLabel(st)}已完成`:'全部任务已完成'}</h2>${tip?`<p>${tip}</p>`:''}${nx?`<button class="go" data-stage="${nx.id}">进入${stLabel(nx)}</button>`:'<p>请前往游戏内领取 3×3 安全箱。</p>'}</section>`;
+  const last=actions.at(-1);
+  const nx=st.pick?STAGE(actionId(A.s)):actions[st.id];
+  const done=actionId(A.s)===last.id&&stageDone(A.s,last)&&stageDone(A.s,contracts);
+  const target=nx||contracts;
+  return `<section class="finish"><h2>${done?'全部任务已完成':stLabel(st)+'已完成'}</h2>${done?'<p>请前往游戏内确认 3×3 安全箱奖励。</p>':`<button class="go" data-stage="${target.id}">${st.pick?'返回':'进入'}${stLabel(target)}</button>`}</section>`;
 }
 
 function prep(g){
@@ -114,6 +126,12 @@ const slots=o=>o.slots?`<span class="slots ${QCLASS[o.q]||''}">${o.slots.map(([i
 }).join('')}</span>`:'';
 function goalBody(o,ctx){
   const tags=o.tags.concat(ctx!=='run'&&o.m&&!oneMap(o.task)?[['地图',o.m]]:[]);
+  if(o.task.c.s.pick&&ctx!=='run'&&!o.item&&!o.slots){
+    const info=tags.map(([k,v])=>v.join(' / '));
+    if(o.min)info.push('收益 ≥ '+o.min+' 万哈夫币');
+    return `<span class="goal-main"><b class="goal-h">${txt(o.h)}${ctx==='still'&&o.n>1?' ×'+o.n:''}</b>
+      ${info.length?`<span class="soft small">${info.join(' · ')}</span>`:''}</span>`;
+  }
   const line=tags.map(([k,v])=>`<span class="tags">${k?`<span class="pre">${k}</span>`:''}${v.map(x=>`<span class="tag">${x}</span>`).join('')}</span>`).join('');
   return `<span class="goal-main"><span class="goal-h">${txt(o.h)}${ctx==='still'&&o.n>1?` ×${o.n}`:''}${ctx==='still'&&o.unit?o.unit:''}</span>
     ${o.item?`<span class="item">${o.q?`<span class="${QCLASS[o.q]}">${o.q}及以上</span> `:''}${o.item}</span>`:''}
@@ -135,84 +153,33 @@ function fixRow(o){
 }
 const stillRow=o=>goalRow(o,{val:0,ctx:'still',ctl:''});
 
-const CELLS=[[1,1],[1,0],[2,1],[2,0],[3,1],[3,0],[4,1],[5,1],[5,0]];
+const CELLS=STAGES.flatMap(st=>st.need?[[st,true],[st,false]]:[[st,true]]);
 function boxCard(){
-  const s=A.s, cells=CELLS.map(([id,m])=>{
-    const st=STAGE(id), full=id<s.stage, max=m?(id===5?2:mainOf(st).tasks.length):st.need;
-    const v=full?max:Math.min(max,m?(id===5?(s.p['5M1.0']||0):doneCount(s,mainOf(st))):stars(s,st));
-    const name=id===5?(m?'收集者委托':'命运契约'):['一','二','三','四'][id-1]+'阶段'+(m?'主线':'★');
+  const s=A.s, cells=CELLS.map(([st,m])=>{
+    const id=st.id, full=!st.pick&&id<actionId(s);
+    const [value,max]=m?mainProgress(s,st):[stars(s,st),st.need];
+    const v=full?max:Math.min(max,value);
+    const name=st.pick?(m?mainOf(st).name:st.label):st.label.replace(/^第/,'')+(m?'主线':'★');
     return `<div class="cell ${v>=max?'full':''} ${id===s.stage?'here':''}"><i style="height:${v/max*100}%"></i><span>${name}</span><b class="num">${v}/${max}</b></div>`}).join('');
   const now=stageDone(s,STAGE(s.stage))?0:P.list.length, all=now+rest(), days=Math.ceil((new Date(s.due+'T23:59:59')-Date.now())/864e5);
   const per=days>0?Math.ceil(all/days*10)/10:0;
   return `<div class="box">${cells}</div><div class="sum"><p>${stLabel(STAGE(s.stage))}剩余 <b class="num">${now}</b> 局，赛季剩余 <b class="num">${all}</b> 局</p>
   <div class="due"><label for="due">目标完成日期</label><input type="date" id="due" data-due data-f="due" value="${s.due}"></div>
   <p>${all?(days>0?`剩余 ${days} 天，日均 ${per} 局`:'目标日期已过，请重新设置'):'无剩余行动'}</p>
-  <p class="soft small">局数按每局目标全部完成估算。S12 赛季预计于 2027 年 1 月 20 日前后结束，以游戏内倒计时为准。</p></div>`;
+  <p class="soft small">局数按每局目标全部完成估算。S${SEASON.id} 赛季预计于 ${SEASON.due}前后结束，以游戏内倒计时为准。</p></div>`;
 }
 function queue(){
   const q=stageDone(A.s,STAGE(A.s.stage))?[]:P.list.slice(1);
   if(!q.length)return '<p class="soft" style="margin-top:12px">本阶段无后续行动。</p>';
   return `<ol class="queue">${q.map((g,i)=>{
     const b=prep(g).filter(x=>x[0]==='购买'||x[0]==='干员').map(x=>x[1].replace('，研发部门军需处','')), pre=g.pre.map(id=>TASK[id].name);
+    const gate=SEASON.beforeFinal&&!stageDone(A.s,contracts)&&g.items.some(x=>TASK[x.id]===mainOf(actions.at(-1)).tasks.at(-1));
+    if(gate)pre.unshift('完成委托与契约');
     return `<li><span class="soft num">${i+2}</span>${MAPTOOL[g.m]?`<a href="${mapUrl(g.m)}" target="_blank" rel="noopener noreferrer" title="在官方地图工具中查看${g.m}">${g.m}</a>`:`<b>${g.m}</b>`}<div><p>${g.items.map(x=>TASK[x.id].name).join('、')}</p>${pre.length?`<p class="soft small">进图前完成：${pre.join('、')}</p>`:''}${b.length?`<p class="soft small">准备：${b.join('；')}</p>`:''}</div></li>`}).join('')}</ol>`;
 }
 function logCard(){
   if(!A.log.length)return '';
   return `<section><div class="head"><h2>行动记录</h2><button data-undo data-f="undo2" ${A.hist.length?'':'disabled'}>撤销上一步</button></div><ul class="log">${A.log.slice().reverse().slice(0,20).map(x=>`<li>${x}</li>`).join('')}</ul></section>`;
-}
-
-// ---------- 任务进度 ----------
-let hideDone=false;
-const mapArt={[BKS]:1,[TIDE]:2,[SPACE]:3,[BOW]:4,[DAM]:5,[AZ]:6};
-function overview(st){
-  const s=A.s, main=mainOf(st), done=stageDone(s,st);
-  const count=st.pick?(s.p['5M1.0']||0):doneCount(s,main);
-  const max=st.pick?2:main.tasks.length;
-  return `<section class="overview" style="--portrait:var(--p4_img${[1,2,4,5,8][st.id-1]})">
-    <div class="season"><b>S12</b> 微光赛季 <i></i> ${st.pick?'最终阶段':st.label}</div>
-    <h2>${st.name}</h2>
-    <div class="metrics">
-      <span>${st.pick?'收集者委托':'主线进度'} <strong>${count}</strong> / ${max}</span>
-      ${st.need?`<span>${st.pick?'命运契约':'支线星级'} <strong class="gold">${stars(s,st)}</strong> / ${st.need}</span>`:''}
-      <span>${done?'阶段已完成':P.short?'支线不足':`预计还需 <strong>${P.list.length}</strong> 局`}</span>
-    </div>
-  </section>`;
-}
-function viewProg(){
-  const st=STAGE(A.s.stage);
-  const visible=st.chains.filter(c=>!hideDone||!cd(A.s,c));
-  return `${overview(st)}<div class="stages" role="group" aria-label="当前阶段">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${[5,4,1,3,2][x.id-1]})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.name}</span></button>`).join('')}</div>
-  <div class="section-title"><h2>任务线进度</h2><p class="soft small">选择当前环节，之前的环节会自动标记为已完成。</p><button data-filter data-f="filter" aria-pressed="${hideDone}">仅看未完成</button></div>
-  <div class="chains">${visible.map(chainCard).join('')||'<p class="used">本阶段任务线均已完成。</p>'}</div>
-  <div class="row-btn" style="margin-top:24px"><button data-undo data-f="undo3" ${A.hist.length?'':'disabled'}>撤销上一步</button><button data-reset data-f="reset">重置全部进度</button></div>`;
-}
-const kinds=c=>[...new Set(c.tasks.flatMap(t=>t.o.map(o=>KINDS[o.k].name)))].slice(0,5).join('、');
-function chainCard(c){
-  const n=doneCount(A.s,c), t=c.tasks[n], one=c.tasks.length===1;
-  return `<section class="chain ${c.main&&c.tasks.length>1?'main':''}"><div class="head" style="margin:0"><h3><span class="type">${c.main?'主线':c.s.pick?'契约':'支线'}</span>${c.name}</h3>${c.main||one?'':`<span class="gold num">${c.star}★</span>`}</div>
-  ${one?'':`<div class="rings" role="group" aria-label="${c.name}">${c.tasks.map((x,i)=>`<button data-ring="${i}" data-c="${c.id}" data-f="r${c.id}${i}" class="${i<n?'did':''}" aria-pressed="${i===n}" aria-label="第 ${i+1} 环，${x.name}" title="${x.name}">${i+1}</button>`).join('')}<button class="fin" data-ring="${c.tasks.length}" data-c="${c.id}" data-f="r${c.id}x" aria-pressed="${!t}">已完成</button></div>`}
-  ${t?`${one?(limit(t)||oneMap(t)||needs(t)?`<div class="now">${mapTag(t)}${limit(t)}${needs(t)}</div>`:''):`<div class="now"><b>${t.name}</b>${mapTag(t)}${limit(t)}${needs(t)}</div>`}${t.o.map(o=>t.once?stillRow(o):fixRow(o)).join('')}${t.once&&one?`<button data-ring="1" data-c="${c.id}" data-f="r${c.id}x">标记为已完成</button>`:''}`:one?`<p class="used">已完成</p><button data-ring="0" data-c="${c.id}" data-f="r${c.id}x">恢复为未完成</button>`:''}</section>`;
-}
-
-// ---------- 支线意向 ----------
-function viewSide(){
-  const s=A.s, look=A.look&&A.look>=s.stage?A.look:s.stage===4?5:s.stage, st=STAGE(look), p=look===s.stage?P:plan(s,look);
-  const avail=STAGES.filter(x=>x.id>=s.stage&&x.id!==4), have=stars(s,st), sides=sidesOf(st), total=sides.reduce((n,c)=>n+c.star,0);
-  return `<div class="side"><div class="stack">
-  <section class="preferences"><h2>排除内容</h2><p class="soft">包含所选内容的支线将自动跳过。</p><div class="checks">${Object.entries(AVOID).map(([k,a])=>`<label><input type="checkbox" data-avoid="${k}" data-f="a${k}" ${s.avoid.includes(k)?'checked':''}>${a.name}</label>`).join('')}</div></section>
-  <section><h2>单局区域上限</h2><p class="soft">上限越低，单局任务越集中；上限越高，所需局数越少。</p><div class="seg" style="margin-top:12px">${[[2,'2 处'],[3,'3 处'],[4,'4 处'],[9,'不限']].map(([v,t])=>`<button data-cap="${v}" data-f="cap${v}" aria-pressed="${s.cap===v}">${t}</button>`).join('')}</div></section>
-  <details data-d="rate" ${openSet.has('rate')?'open':''}><summary>估算参数</summary><p class="soft">填写平均每局完成量，用于估算局数。</p><div class="rates">${[['pvp','击败特战干员'],['bot','击败敌方士兵'],['elite','击败特殊兵种'],['loot','带出紫色物资'],['gold','带出金色物资'],['box','搜索指定容器'],['money','带出收益（万）']].map(([k,t])=>`<label for="r-${k}">${txt(t)}</label><input type="number" id="r-${k}" min="1" max="999" data-rate="${k}" data-f="rate${k}" value="${rateOf(s,k)}">`).join('')}</div></details>
-  </div>
-  <section><h2>支线选择</h2>${avail.length>1?`<div class="tabs">${avail.map(x=>`<button data-look="${x.id}" data-f="lk${x.id}" aria-pressed="${x.id===look}">${stLabel(x)}</button>`).join('')}</div>`:''}
-  ${sides.length?`<div class="meter"><i style="width:${Math.min(100,p.reach/total*100)}%"></i><u style="left:${st.need/total*100}%"></u></div><p>解锁需要<b>${worth(st,st.need)}</b>，已获得${worth(st,have)}，可选支线合计${worth(st,p.reach)}。</p>
-  ${p.short?`<div class="alert"><p>可选支线不足，还需恢复至少${worth(st,st.need-p.reach)}。</p>${addBack(st)}</div>`:''}
-  <ul class="pick" style="margin-top:16px">${sides.map(c=>pickRow(c,p)).join('')}</ul>`:'<p>第四阶段无支线，依次完成 6 项主线任务即可。</p>'}</section></div>`;
-}
-function pickRow(c,p){
-  const w=wantOf(A.s,c), full=cd(A.s,c), h=hits(A.s,c).filter(()=>!A.s.want[c.id]).map(a=>AVOID[a].name), n=doneCount(A.s,c);
-  const why=full?'已完成':p.chosen.includes(c.id)?'已纳入规划':w==='no'?(h.length?`已跳过，包含${h.join('、')}`:'已跳过'):'备选';
-  return `<li class="${w==='no'?'no':''}"><div><h3>${c.name} ${c.s.pick?'':`<span class="gold num">${c.star}★</span>`}</h3><p class="soft small">${kinds(c)}${n&&!full?`，进度 ${n}/${c.tasks.length}`:''}</p><p class="${p.chosen.includes(c.id)?'used':'soft small'}">${why}</p></div>
-  ${full?'':`<div class="seg" role="group" aria-label="${c.name}">${[['must','必做'],['ok','可选'],['no','跳过']].map(([k,t])=>`<button data-want="${k}" data-c="${c.id}" data-f="w${c.id}${k}" aria-pressed="${w===k}">${t}</button>`).join('')}</div>`}</li>`;
 }
 
 // ---------- 操作 ----------
@@ -243,13 +210,16 @@ document.addEventListener('click',e=>{
   if(has('copy'))return copy(b);
   if(b.id==='impok')return doImport();
   if(has('filter'))hideDone=!hideDone;
+  else if(has('inspect')){focusChain=d.inspect}
+  else if(has('collector')){if(mainProgress(A.s,contracts)[0]===+d.collector)return;setFix(mainOf(contracts).tasks[0].o[0].id,+d.collector)}
+  else if(has('auto')){snap();sidesOf(STAGE(+d.auto)).forEach(c=>delete A.s.want[c.id]);touch()}
   else if(has('tab'))goTab(d.tab);
   else if(has('go'))goTab(d.go);
   else if(has('undo'))undo();
   else if(has('ok'))A.msg=null;
-  else if(has('stage')){if(+d.stage===A.s.stage)return;snap();A.s.stage=+d.stage;A.look=null;touch();A.msg=null;if(A.tab==='plan')scrollTo({top:0})}
-  else if(has('ring')){snap();setRing(A.s,CHAIN[d.c],+d.ring);touch();A.msg=null}
-  else if(has('want')){snap();const c=CHAIN[d.c];delete A.s.want[c.id];if(wantOf(A.s,c)!==d.want)A.s.want[c.id]=d.want;touch()}
+  else if(has('stage')){if(+d.stage===A.s.stage)return;snap();selectTrack(A.s,+d.stage);focusChain=null;hideDone=false;A.look=null;touch();A.msg=null;if(A.tab==='plan')scrollTo({top:0})}
+  else if(has('ring')){focusChain=d.c;snap();setRing(A.s,CHAIN[d.c],+d.ring);touch();A.msg=null}
+  else if(has('want')){snap();const c=CHAIN[d.c];delete A.s.want[c.id];if(d.want!=='auto'&&wantOf(A.s,c)!==d.want)A.s.want[c.id]=d.want;touch()}
   else if(has('cap')){snap();A.s.cap=+d.cap;touch()}
   else if(has('look'))A.look=+d.look;
   else if(has('map')){A.map=d.map;A.tick={}}
@@ -257,13 +227,17 @@ document.addEventListener('click',e=>{
   else if(has('end'))finish(d.end==='1');
   else if(has('tickstep'))setTick(d.tickstep,(A.tick[d.tickstep]||0)+ +d.d);
   else if(has('fixstep'))setFix(d.fixstep,(A.s.p[d.fixstep]||0)+ +d.d);
-  else if(has('reset')){if(!confirm('将重置全部进度与支线设置，重置后可撤销。是否继续？'))return;snap();const h=A.hist;A=fresh();A.hist=h}
+  else if(has('reset')){if(!confirm('将重置全部进度与支线设置，重置后可撤销。是否继续？'))return;snap();const h=A.hist;A=fresh();A.hist=h;focusChain=null;hideDone=false}
   else return;
   save(); draw();
+  if(has('inspect')&&matchMedia('(max-width:820px)').matches){
+    document.querySelector('.entry[data-active=true]')?.scrollIntoView({block:'start'});
+  }
 });
 document.addEventListener('change',e=>{
   const t=e.target, d=t.dataset, has=k=>k in d;
-  if(has('tick'))setTick(d.tick,t.checked?1:0);
+  if(has('jump')){snap();focusChain=d.jump;setRing(A.s,CHAIN[d.jump],+t.value);touch();A.msg=null}
+  else if(has('tick'))setTick(d.tick,t.checked?1:0);
   else if(has('fix'))setFix(d.fix,t.checked?1:0);
   else if(has('ticknum'))setTick(d.ticknum,+t.value);
   else if(has('fixnum'))setFix(d.fixnum,+t.value);
@@ -275,7 +249,7 @@ document.addEventListener('change',e=>{
   save(); draw();
 });
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.d;if(k)e.target.open?openSet.add(k):openSet.delete(k)},true);
-addEventListener('resize',()=>{const c=document.querySelector('.band canvas');if(c)contour(c,c.dataset.map)});
+
 $('imp').addEventListener('input',preview);
 
 // ---------- 导入和分享 ----------
@@ -287,11 +261,12 @@ function preview(){
   if(text.trim()){
     const s=decode(text);
     if(s){pending={s};html=`<p>已识别进度码，当前处于${stLabel(STAGE(s.stage))}。导入后将覆盖现有进度与支线设置，可撤销。</p>`}
+    else if(/S\d+-[A-Za-z0-9_-]{16,}/.test(text))html=`<p class="warn">进度码无效或不属于 S${SEASON.id}，请核对赛季。</p>`;
     else{
       const r=recognize(text,mode);
       if(r){
         pending={r}; const st=STAGE(r.stage);
-        const ids=Object.keys(r.rings).filter(id=>CHAIN[id].s.id===r.stage);
+        const ids=Object.keys(r.rings).filter(id=>CHAIN[id].s.id===r.stage||CHAIN[id].s.pick);
         html=`<p>已识别${stLabel(st)}的 ${ids.length} 条任务线，未列出的任务线保持不变。</p><ul>${ids.map(id=>{const c=CHAIN[id], i=r.rings[id];return `<li><span>${c.name}</span><span>${i>=c.tasks.length?'全部完成':'进行中：'+c.tasks[i].name}</span></li>`}).join('')}</ul>`;
       }else html='<p class="warn">未识别到任务名称。请每行填写一个任务名称，例如“过河卒-2”，或检查进度码是否完整。</p>';
     }
@@ -301,8 +276,8 @@ function preview(){
 function doImport(){
   if(!pending)return; snap();
   if(pending.s){A.s=pending.s;A.ready=true;A.tab='plan';A.log=[];A.msg=['进度已导入。']}
-  else{A.s.stage=pending.r.stage;Object.entries(pending.r.rings).forEach(([id,i])=>{if(CHAIN[id].s.id===A.s.stage)setRing(A.s,CHAIN[id],i)});A.tab='prog';A.msg=['进度已导入，请核对各任务线。']}
-  touch(); A.look=null; $('dlg-import').close(); scrollTo({top:0}); save(); draw();
+  else{selectTrack(A.s,pending.r.stage);Object.entries(pending.r.rings).forEach(([id,i])=>{if(CHAIN[id].s.id===A.s.stage||CHAIN[id].s.pick)setRing(A.s,CHAIN[id],i)});A.tab='prog';A.msg=['进度已导入，请核对各任务线。']}
+  focusChain=null;hideDone=false;touch(); A.look=null; $('dlg-import').close(); scrollTo({top:0}); save(); draw();
 }
 function openShare(){
   const code=encode(A.s), web=/^https?:$/.test(location.protocol), url=location.origin+location.pathname+'#'+code;

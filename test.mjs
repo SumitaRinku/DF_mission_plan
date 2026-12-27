@@ -2,16 +2,38 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const src=['data','planner'].map(f=>fs.readFileSync(new URL(`./src/${f}.js`,import.meta.url),'utf8')).join('\n');
-const names='STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf,wantOf,doneCount,clash';
+import {core as src} from './season.mjs';
+const names='SEASON,selectTrack,actionId,mainProgress,needsContracts,contracts,STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf,wantOf,doneCount,clash';
 const X=vm.runInThisContext(`(()=>{${src}\nreturn {${names}}})()`);
 const {STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf}=X;
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
 
+// 每个赛季的通用约束
+assert.equal(STAGES.at(-1),X.contracts);
+assert.equal(STAGES.filter(st=>st.pick).length,1);
+assert.equal(mainOf(X.contracts).tasks.length,1);
+assert.equal(mainOf(X.contracts).tasks[0].o.length,1);
+STAGES.forEach((st,i)=>{
+  assert.equal(st.id,i+1);
+  assert.equal(st.chains.filter(c=>c.main).length,1);
+  assert(st.chains.every(c=>c.tasks.length&&c.tasks.every(t=>t.o.length)));
+  assert(sidesOf(st).reduce((n,c)=>n+c.star,0)>=st.need);
+  assert(!plan(newState(),st.id).short);
+});
+const probe=newState();
+X.selectTrack(probe,STAGES[0].id);
+setRing(probe,mainOf(STAGES[0]),1);
+X.selectTrack(probe,X.contracts.id);
+const imported=decode(encode(probe));
+assert.equal(X.actionId(imported),STAGES[0].id);
+assert.equal(X.doneCount(imported,mainOf(STAGES[0])),1);
+assert.equal(decode(encode(probe).replace(/^S[0-9]+-/,'S0-')),null);
+if(X.SEASON.id===12){
 // 数据完整性：和 kkrb.net 的环数、星数一致
 assert.deepEqual(STAGES.map(s=>mainOf(s).tasks.length),[7,8,8,6,1]);
 assert.deepEqual(STAGES.map(s=>sidesOf(s).reduce((n,c)=>n+c.tasks.length,0)),[20,35,42,0,7]);
 assert.deepEqual(STAGES.map(s=>sidesOf(s).reduce((n,c)=>n+c.star,0)),[10,24,33,0,7]);
+}
 for(const o of Object.values(OBJ)){assert(KINDS[o.k],o.id);(o.m||[]).forEach(m=>assert(MAPS.includes(m),o.id))}
 
 // 按计划一局局打完，每局都全做成，应当正好按预计局数收工
@@ -31,7 +53,8 @@ function playPerfect(s,label){
   assert(n<=p0.list.length+1,label+' 实打比预计多');
   return s;
 }
-for(let i=1;i<=5;i++){const s=newState();s.stage=i;playPerfect(s,`阶段${i} 默认`)}
+for(let i=1;i<=STAGES.length;i++){const s=newState();s.stage=i;playPerfect(s,`阶段${i} 默认`)}
+if(X.SEASON.id===12){
 for(let i=1;i<=3;i++){const s=newState();s.stage=i;s.avoid=['pvp'];const p=plan(s,i);assert(!p.short);p.chosen.forEach(id=>CHAIN[id].main||CHAIN[id].tasks.forEach(t=>t.o.forEach(o=>assert.notEqual(o.k,'pvp'))));playPerfect(s,`阶段${i} 不打玩家`)}
 {const s=newState();s.stage=2;s.avoid=['pvp','boss'];const p=plan(s,2);assert(p.short);assert.equal(p.reach,11)}
 {const s=newState();s.stage=3;s.want={'3B':'must'};const p=plan(s,3);assert(p.chosen.includes('3B'));playPerfect(s,'阶段3 必做狙击')}
@@ -42,8 +65,9 @@ for(let i=1;i<=3;i++){const s=newState();s.stage=i;s.avoid=['pvp'];const p=plan(
  s.cap=4;const p=plan(s,3);console.log('旧进度 预计',p.list.length);p.list.forEach((g,i)=>console.log(' ',i+1,g.m,g.items.map(x=>TASK[x.id].name).join(' + ')));assert(p.list.length<=8);
  const alt=altMaps(s,3,p.chosen);assert(alt.length>=2);console.log('  换图',alt.map(x=>x.m+x.n).join(' '))}
 
+}
 // 同一局里不能有冲突，也不能超过区域上限（单个任务本身超过除外）
-for(const cap of [2,3,4,9])for(let i=1;i<=5;i++){const s=newState();s.stage=i;s.cap=cap;plan(s,i).list.forEach(g=>{
+for(const cap of [2,3,4,9])for(let i=1;i<=STAGES.length;i++){const s=newState();s.stage=i;s.cap=cap;plan(s,i).list.forEach(g=>{
   const a=new Set(g.items.flatMap(x=>x.objs.map(id=>OBJ[id].a).filter(Boolean)));
   const one=Math.max(...g.items.map(x=>new Set(x.objs.map(id=>OBJ[id].a).filter(Boolean)).size));
   assert(a.size<=Math.max(cap,one));
@@ -54,7 +78,7 @@ for(const cap of [2,3,4,9])for(let i=1;i<=5;i++){const s=newState();s.stage=i;s.
 let seed=7; const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
 let rounds=0;
 for(let r=0;r<60;r++){
-  let s=newState();s.stage=1+r%5;s.cap=2+r%3;if(r%2&&s.stage<4)s.avoid=['pvp'];
+  let s=newState();s.stage=1+r%STAGES.length;s.cap=2+r%3;if(X.SEASON.id===12&&r%2&&s.stage<4)s.avoid=['pvp'];
   let n=0;
   while(!stageDone(s,STAGE(s.stage))){
     assert(n++<600,'随机测试没收敛');
@@ -65,11 +89,31 @@ for(let r=0;r<60;r++){
     const q=settle(s,g,tick,out).s;
     g.items.forEach(({id})=>{const t=TASK[id];if(t.once&&!td(q,t))assert(t.o.every(o=>!q.p[o.id]))});
     s=q; rounds++;
-    same(decode(encode(s)).p,Object.fromEntries(Object.entries(decode(encode(s)).p)));
+    assert.deepEqual(decode(encode(s)).p,s.p);
   }
 }
 console.log('随机翻车',rounds,'局全部能重排到完成');
 
+if(X.SEASON.id===12){
+// 委托与契约并行记录。进度码覆盖所有阶段，不能因为查看契约就丢主线。
+{
+ const s=newState();
+ setRing(s,CHAIN['1A'],4);assert.equal(stars(s,STAGE(1)),0);
+ setRing(s,CHAIN['1A'],5);assert.equal(stars(s,STAGE(1)),3);
+ X.selectTrack(s,4);setRing(s,CHAIN['4M'],5);
+ assert(X.needsContracts(s));
+ X.selectTrack(s,5);s.p['5M1.0']=2;setRing(s,CHAIN['5B'],1);
+ const d=decode(encode(s));assert.deepEqual(d.p,s.p);
+ X.selectTrack(d,4);assert(X.needsContracts(d));
+ setRing(d,CHAIN['5G'],1);assert(!X.needsContracts(d));
+ d.p['5D1.0']=150;
+ const failed=settle(d,{items:[]},{},false).s;
+ assert(!failed.p['5D1.0']);assert(cd(failed,CHAIN['5B']));
+ const mixed=recognize('破碎音符\n生命线 已完成','doing');
+ assert.equal(mixed.stage,3);assert.equal(mixed.rings['5B'],1);
+ const old='S12-'+Buffer.from(JSON.stringify({v:12,s:3,c:{'3M':3},k:3})).toString('base64url');
+ assert.equal(X.doneCount(decode(old),CHAIN['3M']),3);
+}
 // 进度码往返；坏数据不崩
 {const s=newState();s.stage=3;setRing(s,CHAIN['3M'],3);setRing(s,CHAIN['3C'],5);s.p['3H1.0']=2;s.want={'3B':'no'};s.avoid=['pvp'];s.rate={pvp:2};
  const c=encode(s),d=decode('https://x.y/#'+c);assert.equal(X.doneCount(d,CHAIN['3M']),3);assert(cd(d,CHAIN['3C']));assert.equal(d.p['3H1.0'],2);same([d.want,d.avoid,d.rate,d.stage],[s.want,s.avoid,s.rate,s.stage]);console.log('进度码长度',c.length);
@@ -84,6 +128,7 @@ console.log('随机翻车',rounds,'局全部能重排到完成');
 {const r=recognize('过河卒-3','done');assert.equal(r.rings['3E'],3)}
 {const r=recognize('博物强识：风卷残云 2','doing');assert.equal(r.rings['3H'],1)}
 {assert.equal(recognize('今天天气不错\n去吃饭','doing'),null)}
+}
 for(const t of Object.values(TASK)){const r=recognize(t.name,'doing');assert(r,t.name);assert.equal(r.rings[t.c.id],t.i,t.name)}
 // 每种收集品要求都应有符合最低品质和更高品质的带图示例
 const catalogue=JSON.parse(fs.readFileSync(new URL('./src/items.json',import.meta.url),'utf8'));

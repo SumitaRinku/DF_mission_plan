@@ -1,6 +1,6 @@
 // 进度状态与规划算法。不碰 DOM，node test.mjs 直接测这个文件。
 
-const newState=()=>({stage:1,p:{},want:{},avoid:[],cap:3,rate:{},due:'2027-01-20'});
+const newState=()=>({stage:1,p:{},want:{},avoid:[],cap:3,rate:{},due:SEASON.due});
 const od=(s,o)=>(s.p[o.id]||0)>=o.n;
 const td=(s,t)=>t.o.every(o=>od(s,o));
 const cd=(s,c)=>c.tasks.every(t=>td(s,t));
@@ -11,10 +11,26 @@ const mainOf=st=>st.chains.find(c=>c.main);
 const sidesOf=st=>st.chains.filter(c=>!c.main);
 const stars=(s,st)=>sidesOf(st).reduce((n,c)=>n+(cd(s,c)?c.star:0),0);
 const stageDone=(s,st)=>cd(s,mainOf(st))&&stars(s,st)>=st.need;
+const actions=STAGES.filter(st=>!st.pick), contracts=STAGES.find(st=>st.pick);
+const actionId=s=>STAGE(s.stage).pick?(s.action||actions.at(-1).id):s.stage;
+function selectTrack(s,id){
+  s.action=STAGE(id).pick?actionId(s):id;
+  s.stage=id;
+}
+const mainProgress=(s,st)=>{
+  const main=mainOf(st);
+  if(!st.pick)return [doneCount(s,main),main.tasks.length];
+  const obj=main.tasks[0].o[0];
+  return [s.p[obj.id]||0,obj.n];
+};
+function needsContracts(s){
+  const last=actions.at(-1), main=mainOf(last);
+  return SEASON.beforeFinal&&s.stage===last.id&&cur(s,main)===main.tasks.at(-1)&&!stageDone(s,contracts);
+}
 const rateOf=(s,k)=>s.rate[k]||KINDS[k].rate||1;
 
 // 支线意向：手动选过的优先，否则看有没有踩到“不想碰的内容”
-const hits=(s,c)=>s.avoid.filter(a=>c.tasks.some(t=>!td(s,t)&&t.o.some(o=>AVOID[a].test(t,o))));
+const hits=(s,c)=>s.avoid.filter(a=>c.tasks.some(t=>!td(s,t)&&t.o.some(o=>!od(s,o)&&AVOID[a].test(t,o))));
 const wantOf=(s,c)=>s.want[c.id]||(hits(s,c).length?'no':'ok');
 
 const clean=(s,t)=>t.o.forEach(o=>delete s.p[o.id]);
@@ -195,7 +211,7 @@ function settle(s,g,tick,out){
     else if(any)notes.push(`${t.name}：部分完成，剩余目标已重新规划`);
     if(lost&&!t.once&&!t.fr)notes.push(`${t.name}：部分目标需成功撤离，本局未计入`);
   });
-  if(!out)STAGE(s.stage).chains.forEach(c=>{const t=cur(n,c);if(t&&t.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){clean(n,t);notes.push(`${t.name}：撤离失败，进度已重置`)}});
+  if(!out)[STAGE(actionId(s)),contracts].flatMap(st=>st.chains).forEach(c=>{const t=cur(n,c);if(t&&t.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){clean(n,t);notes.push(`${t.name}：撤离失败，进度已重置`)}});
   return {s:n,notes,got};
 }
 
@@ -203,20 +219,21 @@ function settle(s,g,tick,out){
 // 只存每条线做到第几环、当前环的零碎进度和意向，几十到两百个字符
 function encode(s){
   const c={}, o={};
-  STAGES.forEach(st=>{if(st.id<s.stage)return;st.chains.forEach(ch=>{
+  STAGES.forEach(st=>st.chains.forEach(ch=>{
     const i=doneCount(s,ch); if(i)c[ch.id]=i;
     const t=ch.tasks[i]; if(t)t.o.forEach(x=>{if(s.p[x.id])o[x.id]=s.p[x.id]});
-  })});
-  const d={v:12,s:s.stage,c,o,w:s.want,a:s.avoid,k:s.cap,r:s.rate,d:s.due};
+  }));
+  const d={v:SEASON.id,s:s.stage,action:actionId(s),c,o,w:s.want,a:s.avoid,k:s.cap,r:s.rate,d:s.due};
   const b=new TextEncoder().encode(JSON.stringify(d));
-  return 'S12-'+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return 'S'+SEASON.id+'-'+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function decode(text){
-  const m=/S12-([A-Za-z0-9_-]{16,})/.exec(text.replace(/\s+/g,'')); if(!m)return null;
-  let d; try{const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));d=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,x=>x.charCodeAt(0))))}catch(e){return null}
-  if(!d||typeof d!=='object'||d.v!==12)return null;
+  const m=/S(\d+)-([A-Za-z0-9_-]{16,})/.exec(text.replace(/\s+/g,'')); if(!m||+m[1]!==SEASON.id)return null;
+  let d; try{const b=atob(m[2].replace(/-/g,'+').replace(/_/g,'/'));d=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,x=>x.charCodeAt(0))))}catch(e){return null}
+  if(!d||typeof d!=='object'||d.v!==SEASON.id)return null;
   const s=newState(), int=(x,a,b)=>Number.isFinite(+x)?Math.max(a,Math.min(b,Math.round(+x))):a;
-  s.stage=int(d.s,1,5);
+  s.stage=int(d.s,1,STAGES.length);
+  if(d.action)s.action=int(d.action,1,actions.length);
   for(const k in d.c||{})if(CHAIN[k])setRing(s,CHAIN[k],int(d.c[k],0,CHAIN[k].tasks.length));
   for(const k in d.o||{})if(OBJ[k]&&cur(s,OBJ[k].task.c)===OBJ[k].task){const v=int(d.o[k],0,OBJ[k].n);if(v)s.p[k]=v}
   for(const k in d.w||{})if(CHAIN[k]&&['must','ok','no'].includes(d.w[k]))s.want[k]=d.w[k];
@@ -261,5 +278,6 @@ function recognize(text,mode){
     best[t.c.id]=b===undefined?i:Math.max(b,i);
   });
   const ids=Object.keys(best); if(!ids.length)return null;
-  return {stage:Math.max(...ids.map(id=>CHAIN[id].s.id)),rings:best};
+  const stages=ids.map(id=>CHAIN[id].s).filter(st=>!st.pick);
+  return {stage:stages.length?Math.max(...stages.map(st=>st.id)):contracts.id,rings:best};
 }
