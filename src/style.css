@@ -591,3 +591,32 @@ html{scroll-padding-block:110px 90px}
 .contract-order p{display:flex;gap:12px;align-items:baseline;font-size:15px}
 .contract-order p span{min-width:54px;font-size:13px}
 .contract-order button{font-size:13px;min-height:32px;padding:4px 10px}
+
+/* 新手引导 */
+.lead{margin:18px 0 4px;padding:10px 14px;border-left:3px solid var(--green);background:var(--panel);color:var(--soft);line-height:1.6}
+.lead b{color:var(--ink)}
+.welcome{margin-top:18px;padding:20px 22px;border:1px solid var(--green);background:linear-gradient(135deg,#0ff79618,var(--panel))}
+.welcome h2{margin:0 0 8px;font-size:20px}
+.wlead{margin:0 0 12px;line-height:1.7}
+.wsteps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;counter-reset:w}
+.wsteps li{counter-increment:w;display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--raise);border:1px solid var(--line);line-height:1.55}
+.wsteps li b::before{content:counter(w);display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;background:var(--green);color:var(--ongreen);font-size:13px}
+.wsteps li span{color:var(--soft);font-size:14px}
+.wact{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.gloss{margin:0}.gloss dt{font-weight:700;color:var(--green);margin-top:12px}.gloss dd{margin:2px 0 0;color:var(--soft);line-height:1.6}
+#dlg-guide h3{margin:18px 0 0}
+nav .tl{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;text-align:left}
+nav .tl small{font-size:12px;color:var(--soft);font-weight:400}
+nav .step{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;background:var(--line);color:var(--ink);font-size:12px;font-weight:700}
+nav button[aria-current] .step{background:var(--green);color:var(--ongreen)}
+@media(max-width:820px){
+  .wsteps{grid-template-columns:1fr}
+  nav button svg{display:none}
+  nav .tl small{display:none}
+  nav .tl{align-items:center;flex:1}
+  .acts button{padding-inline:8px}
+}
+nav .tl b,nav .tl small{white-space:nowrap}
+nav button{padding:0 16px}
+@media(max-width:1180px){nav .tl small{display:none}}
+@media(max-width:820px){.bar h1>span:last-child{display:none}}
