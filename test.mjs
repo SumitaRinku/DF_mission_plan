@@ -85,4 +85,19 @@ console.log('随机翻车',rounds,'局全部能重排到完成');
 {const r=recognize('博物强识：风卷残云 2','doing');assert.equal(r.rings['3H'],1)}
 {assert.equal(recognize('今天天气不错\n去吃饭','doing'),null)}
 for(const t of Object.values(TASK)){const r=recognize(t.name,'doing');assert(r,t.name);assert.equal(r.rings[t.c.id],t.i,t.name)}
+// 每种收集品要求都应有符合最低品质和更高品质的带图示例
+const catalogue=JSON.parse(fs.readFileSync(new URL('./src/items.json',import.meta.url),'utf8'));
+const grades=['蓝色','紫色','金色','红色'];
+for(const o of Object.values(OBJ).filter(o=>o.q)){
+  assert(o.slots?.length&&grades.includes(o.q),o.id);
+  for(const [,name] of o.slots)for(const q of grades.slice(grades.indexOf(o.q))){
+    assert(Object.keys(catalogue[name][q]).length,name+q);
+  }
+}
+for(const group of Object.values(catalogue))for(const row of Object.values(group)){
+  for(const id of Object.values(row)){
+    const img=fs.readFileSync(new URL('./src/items/'+id+'.webp',import.meta.url));
+    assert.equal(img.toString('ascii',8,12),'WEBP');
+  }
+}
 console.log('全部通过');

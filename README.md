@@ -36,3 +36,9 @@ node test.mjs
 - 动作与物资图标为原创绘制。旧版地图剪影仍保留在 `src/scenes.js`，不再打包。
 
 地图点位通过链接跳转到[官方地图工具](https://df.qq.com/cp/a20240729directory/)查看。
+
+## 收集品预览
+
+在任务进度或进图规划中，悬停带问号的类别格可查看达标物品，点击可固定，手机点按打开。按 Esc、点击关闭按钮或点空白处收起。示例按任务要求的最低品质起列出，具体判定以游戏为准。
+
+物品名、品质与编号参考[三角洲行动数据库](https://sjz.u79.cn/items/propscollection/)，分类参考[物品使用指南](https://steamcommunity.com/sharedfiles/filedetails/?id=3544405069)。物品图标来自腾讯游戏资源（`https://playerhub.df.qq.com/playerhub/60004/object/{编号}.png`），版权归原权利人所有。维护时更新 `src/items.json` 和 `src/items/{编号}.webp`，运行构建即可内嵌到单文件页面。

@@ -1,12 +1,21 @@
 // node build.mjs  把 src 合成一个可以直接打开或部署的 index.html
 import fs from 'node:fs';
+import {Script} from 'node:vm';
 const read=f=>fs.readFileSync(new URL('./src/'+f,import.meta.url),'utf8');
 const font='data:font/woff2;base64,'+fs.readFileSync(new URL('./src/head.woff2',import.meta.url)).toString('base64');
 const art=fs.readdirSync(new URL('./src/art/',import.meta.url)).filter(f=>f.endsWith('.webp')).map(f=>{
   const bytes=fs.readFileSync(new URL('./src/art/'+f,import.meta.url));
   return '--'+f.slice(0,-5)+':url(data:image/webp;base64,'+bytes.toString('base64')+');';
 }).join('');
-const js='(()=>{"use strict";\n'+['data.js','icons.js','planner.js','app.js'].map(read).join('\n')+'\n})();';
+const items=JSON.parse(read('items.json'));
+for(const group of Object.values(items))for(const row of Object.values(group)){
+  for(const [name,id] of Object.entries(row)){
+    const bytes=fs.readFileSync(new URL('./src/items/'+id+'.webp',import.meta.url));
+    row[name]='data:image/webp;base64,'+bytes.toString('base64');
+  }
+}
+const js='(()=>{"use strict";\n'+'const ITEMS='+JSON.stringify(items)+';\n'+['data.js','icons.js','planner.js','preview.js','app.js'].map(read).join('\n')+'\n})();';
+new Script(js); // 检查多个模块合并后的语法和命名冲突
 if(js.includes('</script'))throw new Error('脚本里不能出现 </script');
 const html=read('index.html').replace('/*STYLE*/',()=>(':root{'+art+'}'+read('style.css')).replace('/*FONT*/',()=>font)).replace('/*SCRIPT*/',()=>js);
 fs.writeFileSync(new URL('./index.html',import.meta.url),html);

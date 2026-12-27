@@ -25,6 +25,7 @@ function rest(){
 }
 
 function draw(){
+  closePreview();
   P=plan(A.s,A.s.stage,A.map);
   if(!P.list||(A.map&&(!P.list[0]||P.list[0].m!==A.map))){A.map=null;P=plan(A.s,A.s.stage)}
   const key=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.f:null;
@@ -107,7 +108,10 @@ const mapTag=t=>{const m=oneMap(t);return m?`<span class="tags">${m.map(x=>`<spa
 const limit=t=>t.once?'<span class="once">需单局完成</span>':t.fr?'<span class="once">撤离失败则重置</span>':'';
 const needs=t=>[['干员',t.op],['装备',t.gear]].filter(x=>x[1]).map(([k,v])=>`<span class="tags"><span class="pre">${k}</span><span class="tag">${v}</span></span>`).join('');
 const QCLASS={紫色:'purple',金色:'gold',蓝色:'blue'};
-const slots=o=>o.slots?`<span class="slots ${QCLASS[o.q]||''}">${o.slots.map(([i,n])=>`<span class="slot">${icon(i)}<span>${n}</span></span>`).join('')}</span>`:'';
+const slots=o=>o.slots?`<span class="slots ${QCLASS[o.q]||''}">${o.slots.map(([i,n])=>{
+  const attrs=o.q&&ITEMS[n]?` role="button" tabindex="0" data-category="${n}" data-quality="${o.q}" aria-label="查看${o.q}及以上${n}示例" aria-controls="preview" aria-expanded="false"`:'';
+  return `<span class="slot"${attrs}>${icon(i)}<span>${n}</span></span>`;
+}).join('')}</span>`:'';
 function goalBody(o,ctx){
   const tags=o.tags.concat(ctx!=='run'&&o.m&&!oneMap(o.task)?[['地图',o.m]]:[]);
   const line=tags.map(([k,v])=>`<span class="tags">${k?`<span class="pre">${k}</span>`:''}${v.map(x=>`<span class="tag">${x}</span>`).join('')}</span>`).join('');
