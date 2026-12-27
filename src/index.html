@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f181b">
-<meta name="description" content="三角洲行动 S{{id}} {{name}}赛季 3×3 安全箱任务规划与进度跟踪。">
+<meta name="description" content="规划《三角洲行动》S{{id}} {{name}}赛季 3×3 安全箱任务，记录主支线和命运契约进度，查询收集品。">
 <title>三角洲行动 S{{id}} 3×3 安全箱任务规划</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230f181b'/%3E%3Cpath d='M2 2h3v3H2zM6.5 2h3v3h-3zM11 2h3v3h-3zM2 6.5h3v3H2zM6.5 6.5h3v3h-3z' fill='%230ff796'/%3E%3Cpath d='M11 6.5h3v3h-3zM2 11h3v3H2zM6.5 11h3v3h-3zM11 11h3v3h-3z' fill='%2341555b'/%3E%3C/svg%3E">
+<link rel="icon" type="image/x-icon" href="{{favicon}}">
 <style>/*STYLE*/</style>
 </head>
 <body>
 <header class="top">
   <div class="wrap bar">
-    <h1><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" stroke="none" d="M18 1 35 33H1L14 9l3 6-7 13h16L15 7zM18 18l4 7h-8z"/></svg>3×3 安全箱任务规划</h1>
+    <h1><span class="brand"><img src="{{logo}}" alt="三角洲行动" width="483" height="78"></span><span>3×3 安全箱规划</span></h1>
     <nav aria-label="页面">
       <button data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg>进图规划</button>
       <button data-tab="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H4v16h16V5h-5M9 3h6v4H9zM8 14l3 3 5-6"/></svg>任务进度</button>
@@ -24,9 +24,10 @@
 <div id="msg" role="status"></div>
 <main class="wrap" id="view"></main>
 <div id="next"></div>
-<aside id="preview" aria-label="收集品示例" hidden></aside>
+<aside id="preview" aria-label="任务收集品" hidden></aside>
 <footer class="wrap">
-  <p>任务数据整理自 <a href="{{source}}" target="_blank" rel="noopener noreferrer">赛季任务资料</a>，更新于 {{updated}}，以游戏内信息为准。进度仅保存在当前浏览器。干员和场景美术来自<a href="https://df.qq.com/main.shtml" target="_blank" rel="noopener noreferrer">《三角洲行动》官网</a>，版权归原权利人所有。本站为玩家自制工具，与腾讯无关联。</p>
+  <p>进度仅保存在当前浏览器。<a href="{{source}}" target="_blank" rel="noopener noreferrer">赛季任务资料</a>更新于 {{updated}}，任务要求以游戏内为准。</p>
+  <p>本站为玩家自制工具，与腾讯无关联。标志及游戏美术来自<a href="https://df.qq.com/main.shtml" target="_blank" rel="noopener noreferrer">《三角洲行动》官网</a>，版权归原权利人所有。</p>
 </footer>
 
 <dialog id="dlg-atlas" aria-labelledby="h-atlas">
@@ -38,13 +39,13 @@
   </div>
   <output aria-live="polite"></output>
   <div class="samples"></div>
-  <p class="small soft">资料参考<a href="https://orzice.com/v/scp_book" target="_blank" rel="noopener noreferrer">三角洲小涛查</a>。标有问号的物品暂不列入任务推荐。</p>
+  <p class="small soft">数据来源为<a href="https://orzice.com/v/scp_book" target="_blank" rel="noopener noreferrer">三角洲小涛查</a>。带问号的物品待核实，不列入任务推荐。</p>
 </dialog>
 <dialog id="dlg-import" aria-labelledby="h-imp">
   <h2 id="h-imp">导入进度</h2>
-  <p>支持进度码、分享链接及游戏任务页文字。任务页截图可通过微信、QQ 或系统截图工具的“提取文字”功能转换。</p>
+  <p>粘贴进度码、分享链接或任务名称。任务名称每行一个，可从游戏截图中提取。</p>
   <textarea id="imp" rows="7" spellcheck="false" aria-label="进度码、链接或任务文字" placeholder="破碎音符&#10;过河卒-2&#10;博物馆幽灵-4"></textarea>
-  <fieldset><legend>任务文字的状态</legend>
+  <fieldset><legend>任务名称对应的状态</legend>
     <label><input type="radio" name="mode" value="doing" checked>进行中</label>
     <label><input type="radio" name="mode" value="done">已完成</label>
   </fieldset>
@@ -53,7 +54,7 @@
 </dialog>
 <dialog id="dlg-share" aria-labelledby="h-sh">
   <h2 id="h-sh">分享进度</h2>
-  <p>用于更换设备或与队友共享规划，仅包含任务进度与支线设置。</p>
+  <p>在其他设备上导入进度码，可恢复任务进度、契约状态和规划设置。</p>
   <div id="sharebody"></div>
   <div class="row-btn"><button data-close>关闭</button></div>
 </dialog>

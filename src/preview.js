@@ -20,7 +20,7 @@ function gallery(items,full=false){
 function filterAtlas(){
   const term=search.value.trim().toLowerCase();
   const items=ITEMS.filter(([,name,c,q])=>(!type.value||type.value===c)&&(!grade.value||grade.value===q)&&name.toLowerCase().includes(term));
-  atlas.querySelector('output').textContent=items.length?'悬停或点按图标查看物品信息':'没有符合条件的物品';
+  atlas.querySelector('output').textContent=items.length?'悬停或点按图标查看详情':'未找到匹配物品';
   const grid=atlas.querySelector('.samples');
   const pending=items.filter(row=>row[4]);
   grid.innerHTML=gallery(items.filter(row=>!row[4]),true)

@@ -212,7 +212,15 @@ legend{padding:0;float:left;width:100%}
 body{background:radial-gradient(ellipse at 55% 0,#17333766,transparent 72%),var(--ground);background-attachment:fixed}
 .top,.dock{background:#0c1418f7}
 .bar h1,.bar button,.season,.metrics,.section-title,.section-title h2{display:flex;align-items:center;gap:9px}
-.bar h1 svg{width:35px;height:35px;color:var(--green)}
+/* 官网横版图左侧为游戏标志，右侧为版本题字。保留原图比例。 */
+.brand{display:block;overflow:hidden;width:124px;flex:none}
+.brand img{display:block;width:240px;height:auto;max-width:none}
+.bar h1>span+span{border-left:1px solid #45585f;padding-left:12px;font-size:17px}
+@media(max-width:1100px){
+ .brand{width:34px}
+ .brand img{width:207px}
+ .bar h1>span+span{border:0;padding:0}
+}
 .bar button{justify-content:center}
 .bar button svg{width:18px;height:18px}
 .bar nav{justify-content:center}
@@ -274,7 +282,9 @@ main{padding-top:22px}
 @media(max-width:700px){
  .bar{gap:0 5px}
  .bar h1{font-size:16px;gap:5px}
- .bar h1 svg{width:25px}
+ .brand{width:27px}
+ .brand img{width:163px}
+ .bar h1>span+span{font-size:16px}
  .acts{gap:4px}
  .acts button{padding:4px 8px}
  .acts button svg{display:none}
@@ -567,7 +577,7 @@ html{scroll-padding-block:110px 90px}
 }
 @media(max-width:365px){
  .acts button{padding-inline:5px;font-size:13px}
- .bar h1 svg{display:none}
+ .bar h1>span+span{font-size:14px}
 }
 .contract-status,.mission [data-accept]{background:#0d171c;color:var(--ink);border:1px solid #44545a;padding:5px 8px;cursor:pointer;min-height:34px;font-size:13px}
 .entry .contract-status{width:96px;margin-right:8px}

@@ -18,7 +18,7 @@ let focusChain=null;
 const kinds=c=>[...new Set(c.tasks.flatMap(t=>t.o.map(o=>KINDS[o.k].name)))].slice(0,4).join('、');
 const contractTip=c=>{
   const t=c.tasks[0];
-  return t.once?'单局完成':t.fr?'撤离失败重置':'可跨局累计';
+  return t.once?'单局完成':t.fr?'撤离失败重置':'跨局累计';
 };
 function contractStatus(c){
   if(cd(A.s,c))return '<span class="used">已完成</span>';
@@ -54,25 +54,25 @@ function detail(c){
     ${contract?'':`<div class="rings" role="group" aria-label="${c.name}">${c.tasks.map((x,i)=>`<button data-ring="${i}" data-c="${c.id}" data-f="r${c.id}${i}" class="${i<n?'did':''}" aria-pressed="${i===n}" aria-label="第 ${i+1} 环，${x.name}" title="${x.name}">${i+1}</button>`).join('')}<button class="fin" data-ring="${c.tasks.length}" data-c="${c.id}" data-f="r${c.id}x" aria-pressed="${!t}">已完成</button></div>`}
     ${t?`<div class="now">${mapTag(t)}${limit(t)}${needs(t)}</div>
       ${t.o.map(o=>t.once||A.s.locked?.includes(c.id)?stillRow(o):fixRow(o)).join('')}`:'<p class="used">已完成</p>'}
-    ${!A.s.locked?.includes(c.id)&&(contract||t?.once)?`<button class="quick" data-c="${c.id}" data-ring="${t?n+1:0}" data-f="complete${c.id}">${t?(contract?'完成此契约':'完成当前环节'):'恢复为未完成'}</button>`:''}
+    ${!A.s.locked?.includes(c.id)&&(contract||t?.once)?`<button class="quick" data-c="${c.id}" data-ring="${t?n+1:0}" data-f="complete${c.id}">${t?(contract?'完成契约':'完成本环'):'标记未完成'}</button>`:''}
   </section>`;
 }
 function collector(st){
   const [count,max]=mainProgress(A.s,st);
-  return `<div class="collector"><b>${mainOf(st).name}</b><span class="soft small">已完成次数</span><div class="seg">${Array.from({length:max+1},(_,i)=>`<button data-collector="${i}" data-f="count${i}" aria-pressed="${count===i}">${i}</button>`).join('')}</div>
+  return `<div class="collector"><b>${mainOf(st).name}</b><span class="soft small">完成次数</span><div class="seg">${Array.from({length:max+1},(_,i)=>`<button data-collector="${i}" data-f="count${i}" aria-pressed="${count===i}">${i}</button>`).join('')}</div>
 </div>`;
 }
 function viewProg(){
   const st=STAGE(A.s.stage), visible=st.chains.filter(c=>(!st.pick||!c.main)&&(!hideDone||!cd(A.s,c)));
   const current=visible.find(c=>c.id===focusChain)||visible.find(c=>c.id===A.s.accepted)||visible.find(c=>P.chosen.includes(c.id))||visible[0];
-  const hint=st.pick?'完成 '+st.need+' 份。一次只接一份，可与主支线同局推进。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'主线可与契约并行，最终任务前需完成委托与契约。';
+  const hint=st.pick?'需完成 '+st.need+' 份。每次限接一份，可与主支线同步推进。':st.need?'选择当前环节后，前序环节自动标为完成。完成整条支线后计星。':'最终任务需先完成收集者委托和命运契约。';
   if(current)focusChain=current.id;
   return `${overview(st)}
     <div class="stages" style="--count:${STAGES.length}" role="group" aria-label="规划范围">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${SEASON.scenes[x.id-1]||1})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.pick?'收集者委托':x.name}</span></button>`).join('')}</div>
     ${st.pick?collector(st):''}
     <div class="section-title"><h2>${st.pick?'命运契约':'任务线进度'}</h2><p class="soft small">${hint}</p><button data-filter data-f="filter" aria-pressed="${hideDone}">仅看未完成</button></div>
     ${P.short?shortCard(st):''}
-    <div class="workspace"><div class="roster">${visible.map(c=>rosterRow(c,c===current)).join('')||'<p class="used">没有未完成的任务线。</p>'}</div>
+    <div class="workspace"><div class="roster">${visible.map(c=>rosterRow(c,c===current)).join('')||'<p class="used">本组任务已全部完成。</p>'}</div>
       ${current?detail(current):''}</div>
     <div class="row-btn utilities"><button data-reset>重置全部进度</button></div>`;
 }
@@ -88,25 +88,25 @@ matchMedia('(max-width:820px)').addEventListener('change',placeDetail);
 function viewSide(){
   const s=A.s, avail=STAGES.filter(st=>st.need&&(st.pick||st.id>=actionId(s)));
   const st=avail.find(x=>x.id===A.look)||avail.find(x=>x.id===s.stage)||avail[0];
-  if(!st)return '<p>当前没有可选支线。</p>';
+  if(!st)return '<p>暂无可选支线。</p>';
   const p=st.pick?route.contract:route.parts.find(x=>x.st===st), sides=sidesOf(st), have=stars(s,st);
   const planned=sides.filter(c=>p.chosen.includes(c.id));
   const sum=planned.reduce((a,c)=>a+c.star,0), unit=st.pick?'项':'★';
   return `<div class="section-title"><h2>支线意向</h2></div>
     <div class="tabs">${avail.map(x=>`<button data-look="${x.id}" data-f="lk${x.id}" aria-pressed="${x===st}">${x.label}</button>`).join('')}</div>
     <div class="side">
-      <section><div class="route"><b>${st.label}</b> 已有 ${have}${unit} ＋ 规划 ${sum}${unit} / 需要 ${st.need}${unit}
+      <section><div class="route"><b>${st.label}</b> 已完成 ${have}${unit}，计划完成 ${sum}${unit}，目标 ${st.need}${unit}
         <div class="forecast"><i style="width:${Math.min(100,have/st.need*100)}%"></i><i style="width:${Math.min(100,sum/st.need*100)}%"></i></div>
         ${p.short?`<p class="warn">还差 ${st.need-p.reach}${unit}，请${st.pick?'核对开放状态和意向':'恢复跳过的任务'}。</p>`:''}
       </div>
-      ${st.pick?'<p class="small soft">未开放的契约不排局。切换已接取契约会保留原契约进度。</p>':''}
+      ${st.pick?'<p class="small soft">未开放的契约不参与规划。切换契约保留已有进度。</p>':''}
       <ul class="pick">${sides.map(c=>pickRow(c,p)).join('')}</ul></section>
-      <aside><section class="preferences"><h2>自动跳过</h2><p class="small">适用所有阶段，单条设置优先。</p>
+      <aside><section class="preferences"><h2>自动跳过</h2><p class="small">适用于所有阶段，单项设置优先。</p>
         <div class="checks">${Object.entries(AVOID).map(([k,a])=>`<label><input type="checkbox" data-avoid="${k}" data-f="a${k}" ${s.avoid.includes(k)?'checked':''}>${a.name}</label>`).join('')}</div>
-        <button data-auto="${st.id}">本组恢复自动选择</button></section>
-        <details data-d="rate" ${openSet.has('rate')?'open':''}><summary>单局区域与估算参数</summary>
-        <p class="soft">每局最多前往</p><div class="seg">${[2,3,4,9].map(v=>`<button data-cap="${v}" data-f="cap${v}" aria-pressed="${s.cap===v}">${v===9?'不限':v+' 处'}</button>`).join('')}</div>
-        <p class="soft">每局平均完成量</p><div class="rates">${Object.entries(KINDS).filter(([,v])=>v.rate).map(([k,v])=>`<label for="r-${k}">${v.name}${k==='money'?'（万）':''}</label><input type="number" id="r-${k}" min="1" max="999" data-rate="${k}" data-f="rate${k}" value="${rateOf(s,k)}">`).join('')}</div></details></aside>
+        <button data-auto="${st.id}">重置本组意向</button></section>
+        <details data-d="rate" ${openSet.has('rate')?'open':''}><summary>单局规划设置</summary>
+        <p class="soft">单局区域上限</p><div class="seg">${[2,3,4,9].map(v=>`<button data-cap="${v}" data-f="cap${v}" aria-pressed="${s.cap===v}">${v===9?'不限':v+' 处'}</button>`).join('')}</div>
+        <p class="soft">每局预计完成量</p><div class="rates">${Object.entries(KINDS).filter(([,v])=>v.rate).map(([k,v])=>`<label for="r-${k}">${v.name}${k==='money'?'（万）':''}</label><input type="number" id="r-${k}" min="1" max="999" data-rate="${k}" data-f="rate${k}" value="${rateOf(s,k)}">`).join('')}</div></details></aside>
     </div>`;
 }
 function pickRow(c,p){

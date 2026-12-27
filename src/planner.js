@@ -223,10 +223,10 @@ function settle(s,g,tick,out){
       n.p[o.id]=Math.min(o.n,(s.p[o.id]||0)+v); any=true;
     });
     if(td(n,t)){got.push(id);if(cd(n,t.c))setContract(n,t.c,'open');return}
-    if(t.once){if(any)notes.push(`${t.name}：未在单局内完成，进度已重置`);clean(n,t)}
+    if(t.once){if(any)notes.push(`${t.name}：单局目标未达成，进度已重置`);clean(n,t)}
     else if(t.fr&&!out){if(any||t.o.some(o=>s.p[o.id]))notes.push(`${t.name}：撤离失败，进度已重置`);clean(n,t)}
-    else if(any)notes.push(`${t.name}：部分完成，剩余目标已重新规划`);
-    if(lost&&!t.once&&!t.fr)notes.push(`${t.name}：部分目标需成功撤离，本局未计入`);
+    else if(any)notes.push(`${t.name}：已记录进度并更新规划`);
+    if(lost&&!t.once&&!t.fr)notes.push(`${t.name}：未计入需要成功撤离的目标`);
   });
   if(!out){
     const affected=[...STAGE(actionId(s)).chains];

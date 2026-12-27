@@ -29,7 +29,7 @@ const BLUE='蓝色', PURPLE='紫色', GOLD='金色';
 // 收集品类别
 const ELEC='电子物品', INTEL='资料情报', FUEL='能源燃料', ART='工艺藏品', MED='医疗物品', TOOL='工具材料', HOME='家居物品';
 
-const SHARE=['', ['队友共享进度']];
+const SHARE=['', ['与同任务队友共享进度']];
 const list=x=>x==null?undefined:[].concat(x);
 const tagsOf=x=>[['使用',x.use],['条件',x.need],['地点',x.at],['携带',x.carry],['说明',x.note]].filter(y=>y[1]).map(([a,b])=>[a,list(b)]).concat(x.share?[SHARE]:[]);
 const mk=(base,x={})=>{const {use,need,at,carry,note,share,...r}=x;return {...base,tags:tagsOf(x),...r}};
@@ -37,7 +37,7 @@ const go=(m,a,h,v,item,x)=>mk({k:'go',m:[m],a,h,v,item},x);
 const out=(m,x)=>mk({k:'ex',ex:1,m:list(m),v:'撤离',h:'成功撤离'},x);
 const kill=(k,n,h,x)=>mk({k,n,v:'击败',h},x);
 const pvp=(n,x)=>kill('pvp',n,'敌方特战干员',x);
-const cats=(q,c)=>({q,h:(q?q+'及以上':'任意品质')+'收集品'+(c.length>1?'，任一类别':''),slots:c.map(y=>[y,y])});
+const cats=(q,c)=>({q,h:(q?q+'及以上':'任意品质')+'收集品'+(c.length>1?'，类别任选':''),slots:c.map(y=>[y,y])});
 const take=(k,n,q,c,x)=>mk({k,n,ex:1,v:'带出',...cats(q,c)},x);
 const hand=(n,q,c)=>mk({k:'give',n,v:'上交',...cats(q,c)});
 const give=name=>mk({k:'give',v:'上交',h:name});
@@ -55,9 +55,9 @@ const NORTH=[DAM,AZ,BOW];
 
 const AVOID={
   pvp:{name:'击败特战干员',test:(t,o)=>o.k==='pvp'},
-  boss:{name:'击败首领与卫队',test:(t,o)=>o.k==='boss'||o.k==='guard'},
+  boss:{name:'击败首领或卫队',test:(t,o)=>o.k==='boss'||o.k==='guard'},
   op:{name:'指定干员',test:t=>!!t.op},
   naked:{name:'无武器撤离',test:t=>!!t.naked},
-  give:{name:'上交物品与枪械',test:(t,o)=>o.k==='give'||o.k==='gun'},
+  give:{name:'上交物品或枪械',test:(t,o)=>o.k==='give'||o.k==='gun'},
   craft:{name:'特勤处制造',test:(t,o)=>o.k==='craft'}
 };

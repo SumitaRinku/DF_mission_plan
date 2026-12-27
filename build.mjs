@@ -18,6 +18,8 @@ for(const [id,,,,note] of items){
 const js='(()=>{"use strict";\n'+'const ITEM_IMAGES='+JSON.stringify(images)+';const ITEMS='+JSON.stringify(items)+';\n'+core+'\n'+['icons.js','catalogue.js','preview.js','progress.js','run.js','app.js'].map(read).join('\n')+'\n})();';
 new Script(js); // 检查多个模块合并后的语法和命名冲突
 if(js.includes('</script'))throw new Error('脚本里不能出现 </script');
-const html=read('index.html').replace(/{{(\w+)}}/g,(_,k)=>season[k]).replace('/*STYLE*/',()=>(':root{'+art+'}'+read('style.css')).replace('/*FONT*/',()=>font)).replace('/*SCRIPT*/',()=>js);
+const embed=(file,type)=>'data:image/'+type+';base64,'+fs.readFileSync(new URL('./src/'+file,import.meta.url)).toString('base64');
+const page={...season,logo:embed('logo.png','png'),favicon:embed('favicon.ico','x-icon')};
+const html=read('index.html').replace(/{{(\w+)}}/g,(_,k)=>page[k]).replace('/*STYLE*/',()=>(':root{'+art+'}'+read('style.css')).replace('/*FONT*/',()=>font)).replace('/*SCRIPT*/',()=>js);
 fs.writeFileSync(new URL('./index.html',import.meta.url),html);
 console.log('index.html',(Buffer.byteLength(html)/1024).toFixed(0)+' KB');
