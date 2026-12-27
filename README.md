@@ -16,7 +16,7 @@
 | `src/icons.js` | 动作与物资图标 |
 | `src/planner.js` | 排局、结算、进度码、文字识别 |
 | `src/app.js` `src/style.css` `src/index.html` | 界面 |
-| `tools/scenes.mjs` | 地图场景剪影，生成 `src/scenes.js` |
+| `src/art/` | 构建时内嵌的 WebP 干员立绘、地图与模式配图 |
 | `tools/font.py` | 抽取标题字体，页面出现新字后要重跑 |
 
 ```
@@ -27,4 +27,12 @@ node test.mjs
 
 任务数据整理自 [kkrb.net](https://www.kkrb.net/?viewpage=view%2Fdepartment%2Fmg%2Fmission_guidance_gti_s12)（2026-12-27）。标题字体是 Noto Sans SC 的子集，使用 SIL OFL 1.1 许可。
 
-地图场景和图标均为原创绘制，不含游戏内素材。地图点位通过链接跳转到[官方地图工具](https://df.qq.com/cp/a20240729directory/)查看。
+## 美术来源
+
+干员与场景图取自[三角洲行动官网](https://df.qq.com/main.shtml)，版权归原权利人所有。素材已缩小并转为 WebP，文件名对应[官网资源目录](https://game.gtimg.cn/images/dfm/cp/a20240906main/)下的同名 JPG。公开发布前请确认素材使用授权。
+
+- `p4_img` 系列用于阶段横幅，`p3_img1` 用于支线设置及任意地图。
+- `p7-m1-1` 至 `p7-m1-6` 依次为巴克什、潮汐监狱、航天基地、长弓溪谷、零号大坝、AZ3。阶段按钮使用场景作装饰，实际进图以规划页为准。
+- 动作与物资图标为原创绘制。旧版地图剪影仍保留在 `src/scenes.js`，不再打包。
+
+地图点位通过链接跳转到[官方地图工具](https://df.qq.com/cp/a20240729directory/)查看。

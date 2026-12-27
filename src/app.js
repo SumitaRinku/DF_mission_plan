@@ -34,7 +34,6 @@ function draw(){
   $('view').innerHTML={plan:viewPlan,prog:viewProg,side:viewSide}[A.tab]();
   $('next').innerHTML=A.ready?'':dock();
   if(key){const el=document.querySelector(`[data-f="${CSS.escape(key)}"]`);if(el)el.focus({preventScroll:true})}
-  const c=document.querySelector('.band canvas'); if(c)contour(c,c.dataset.map);
 }
 
 function dock(){
@@ -87,7 +86,7 @@ function toolLink(m){
 }
 function runCard(g){
   const L=prep(g), alts=g.m===ANY?[]:altMaps(A.s,A.s.stage,P.chosen);
-  return `<section class="run"><div class="band"><canvas data-map="${g.m}" aria-hidden="true"></canvas>${SCENE[g.m]?`<svg class="scene" viewBox="0 0 560 220" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${SCENE[g.m]}</svg>`:''}<h2>下一局</h2><p class="big">${g.m}</p><p class="diff">${MAPINFO[g.m].map(x=>`<span>${x}</span>`).join('')}</p></div>
+  return `<section class="run"><div class="band" style="--map:var(--${mapArt[g.m]?'p7-m1-'+mapArt[g.m]:'p3_img1'})"><h2>下一局</h2><p class="big">${g.m}</p><p class="diff">${MAPINFO[g.m].map(x=>`<span>${x}</span>`).join('')}</p></div>
   <div class="body">${toolLink(g.m)}${L.length?`<ul class="prep">${L.map(([a,b])=>`<li><b>${a}</b> ${txt(b)}</li>`).join('')}</ul>`:''}
   ${g.items.map(({id})=>{const t=TASK[id];return `<div class="task"><header><h3>${t.name}</h3>${limit(t)}</header>${onMap(t,g.m).map(tickRow).join('')}</div>`}).join('')}
   <div class="end"><button data-all data-f="all">全选</button><button class="go" data-end="1" data-f="end1">撤离成功</button><button data-end="0" data-f="end0">撤离失败</button></div>
@@ -159,17 +158,34 @@ function logCard(){
 }
 
 // ---------- 任务进度 ----------
+let hideDone=false;
+const mapArt={[BKS]:1,[TIDE]:2,[SPACE]:3,[BOW]:4,[DAM]:5,[AZ]:6};
+function overview(st){
+  const s=A.s, main=mainOf(st), done=stageDone(s,st);
+  const count=st.pick?(s.p['5M1.0']||0):doneCount(s,main);
+  const max=st.pick?2:main.tasks.length;
+  return `<section class="overview" style="--portrait:var(--p4_img${[1,2,4,5,8][st.id-1]})">
+    <div class="season"><b>S12</b> 微光赛季 <i></i> ${st.pick?'最终阶段':st.label}</div>
+    <h2>${st.name}</h2>
+    <div class="metrics">
+      <span>${st.pick?'收集者委托':'主线进度'} <strong>${count}</strong> / ${max}</span>
+      ${st.need?`<span>${st.pick?'命运契约':'支线星级'} <strong class="gold">${stars(s,st)}</strong> / ${st.need}</span>`:''}
+      <span>${done?'阶段已完成':P.short?'支线不足':`预计还需 <strong>${P.list.length}</strong> 局`}</span>
+    </div>
+  </section>`;
+}
 function viewProg(){
   const st=STAGE(A.s.stage);
-  return `<h2>当前阶段</h2><div class="stages">${STAGES.map(x=>`<button data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.name}</span></button>`).join('')}</div>
-  <h2>任务线进度</h2><p class="soft">选择进行中的环节，此前环节将标记为已完成。</p>
-  <div class="chains">${st.chains.map(chainCard).join('')}</div>
+  const visible=st.chains.filter(c=>!hideDone||!cd(A.s,c));
+  return `${overview(st)}<div class="stages" role="group" aria-label="当前阶段">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${[5,4,1,3,2][x.id-1]})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.name}</span></button>`).join('')}</div>
+  <div class="section-title"><h2>任务线进度</h2><p class="soft small">选择当前环节，之前的环节会自动标记为已完成。</p><button data-filter data-f="filter" aria-pressed="${hideDone}">仅看未完成</button></div>
+  <div class="chains">${visible.map(chainCard).join('')||'<p class="used">本阶段任务线均已完成。</p>'}</div>
   <div class="row-btn" style="margin-top:24px"><button data-undo data-f="undo3" ${A.hist.length?'':'disabled'}>撤销上一步</button><button data-reset data-f="reset">重置全部进度</button></div>`;
 }
 const kinds=c=>[...new Set(c.tasks.flatMap(t=>t.o.map(o=>KINDS[o.k].name)))].slice(0,5).join('、');
 function chainCard(c){
   const n=doneCount(A.s,c), t=c.tasks[n], one=c.tasks.length===1;
-  return `<section class="chain ${c.main&&c.tasks.length>1?'main':''}"><div class="head" style="margin:0"><h3>${c.main&&c.tasks.length>1?'主线：':''}${c.name}</h3>${c.main||one?'':`<span class="gold num">${c.star}★</span>`}</div>
+  return `<section class="chain ${c.main&&c.tasks.length>1?'main':''}"><div class="head" style="margin:0"><h3><span class="type">${c.main?'主线':c.s.pick?'契约':'支线'}</span>${c.name}</h3>${c.main||one?'':`<span class="gold num">${c.star}★</span>`}</div>
   ${one?'':`<div class="rings" role="group" aria-label="${c.name}">${c.tasks.map((x,i)=>`<button data-ring="${i}" data-c="${c.id}" data-f="r${c.id}${i}" class="${i<n?'did':''}" aria-pressed="${i===n}" aria-label="第 ${i+1} 环，${x.name}" title="${x.name}">${i+1}</button>`).join('')}<button class="fin" data-ring="${c.tasks.length}" data-c="${c.id}" data-f="r${c.id}x" aria-pressed="${!t}">已完成</button></div>`}
   ${t?`${one?(limit(t)||oneMap(t)||needs(t)?`<div class="now">${mapTag(t)}${limit(t)}${needs(t)}</div>`:''):`<div class="now"><b>${t.name}</b>${mapTag(t)}${limit(t)}${needs(t)}</div>`}${t.o.map(o=>t.once?stillRow(o):fixRow(o)).join('')}${t.once&&one?`<button data-ring="1" data-c="${c.id}" data-f="r${c.id}x">标记为已完成</button>`:''}`:one?`<p class="used">已完成</p><button data-ring="0" data-c="${c.id}" data-f="r${c.id}x">恢复为未完成</button>`:''}</section>`;
 }
@@ -179,7 +195,7 @@ function viewSide(){
   const s=A.s, look=A.look&&A.look>=s.stage?A.look:s.stage===4?5:s.stage, st=STAGE(look), p=look===s.stage?P:plan(s,look);
   const avail=STAGES.filter(x=>x.id>=s.stage&&x.id!==4), have=stars(s,st), sides=sidesOf(st), total=sides.reduce((n,c)=>n+c.star,0);
   return `<div class="side"><div class="stack">
-  <section><h2>排除内容</h2><p class="soft">包含所选内容的支线将自动跳过。</p><div class="checks">${Object.entries(AVOID).map(([k,a])=>`<label><input type="checkbox" data-avoid="${k}" data-f="a${k}" ${s.avoid.includes(k)?'checked':''}>${a.name}</label>`).join('')}</div></section>
+  <section class="preferences"><h2>排除内容</h2><p class="soft">包含所选内容的支线将自动跳过。</p><div class="checks">${Object.entries(AVOID).map(([k,a])=>`<label><input type="checkbox" data-avoid="${k}" data-f="a${k}" ${s.avoid.includes(k)?'checked':''}>${a.name}</label>`).join('')}</div></section>
   <section><h2>单局区域上限</h2><p class="soft">上限越低，单局任务越集中；上限越高，所需局数越少。</p><div class="seg" style="margin-top:12px">${[[2,'2 处'],[3,'3 处'],[4,'4 处'],[9,'不限']].map(([v,t])=>`<button data-cap="${v}" data-f="cap${v}" aria-pressed="${s.cap===v}">${t}</button>`).join('')}</div></section>
   <details data-d="rate" ${openSet.has('rate')?'open':''}><summary>估算参数</summary><p class="soft">填写平均每局完成量，用于估算局数。</p><div class="rates">${[['pvp','击败特战干员'],['bot','击败敌方士兵'],['elite','击败特殊兵种'],['loot','带出紫色物资'],['gold','带出金色物资'],['box','搜索指定容器'],['money','带出收益（万）']].map(([k,t])=>`<label for="r-${k}">${txt(t)}</label><input type="number" id="r-${k}" min="1" max="999" data-rate="${k}" data-f="rate${k}" value="${rateOf(s,k)}">`).join('')}</div></details>
   </div>
@@ -193,25 +209,6 @@ function pickRow(c,p){
   const why=full?'已完成':p.chosen.includes(c.id)?'已纳入规划':w==='no'?(h.length?`已跳过，包含${h.join('、')}`:'已跳过'):'备选';
   return `<li class="${w==='no'?'no':''}"><div><h3>${c.name} ${c.s.pick?'':`<span class="gold num">${c.star}★</span>`}</h3><p class="soft small">${kinds(c)}${n&&!full?`，进度 ${n}/${c.tasks.length}`:''}</p><p class="${p.chosen.includes(c.id)?'used':'soft small'}">${why}</p></div>
   ${full?'':`<div class="seg" role="group" aria-label="${c.name}">${[['must','必做'],['ok','可选'],['no','跳过']].map(([k,t])=>`<button data-want="${k}" data-c="${c.id}" data-f="w${c.id}${k}" aria-pressed="${w===k}">${t}</button>`).join('')}</div>`}</li>`;
-}
-
-// ---------- 等高线，每张图的纹理由图名决定，只是装饰 ----------
-function contour(cv,name){
-  const w=cv.clientWidth, h=cv.clientHeight, dpr=Math.min(2,devicePixelRatio||1); if(!w)return;
-  cv.width=w*dpr; cv.height=h*dpr; const x=cv.getContext('2d'); x.scale(dpr,dpr);
-  let seed=[...name].reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,7); const rnd=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
-  const hills=Array.from({length:9},()=>[rnd()*w*1.1,rnd()*h*1.6-h*.3,60+rnd()*150,rnd()*1.6-.5]);
-  const f=(a,b)=>hills.reduce((n,[p,q,r,z])=>n+z*Math.exp(-((a-p)**2+((b-q)*1.5)**2)/(r*r)),0);
-  const G=6, nx=Math.ceil(w/G)+1, ny=Math.ceil(h/G)+1, v=[]; for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)v.push(f(i*G,j*G));
-  const grad=x.createLinearGradient(w*.25,0,w,0); grad.addColorStop(0,'rgba(15,247,150,0)'); grad.addColorStop(1,'rgba(15,247,150,.34)');
-  x.strokeStyle=grad; x.lineWidth=1; x.beginPath();
-  for(let L=-1;L<2;L+=.1)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
-    const a=v[j*nx+i],b=v[j*nx+i+1],c=v[(j+1)*nx+i+1],d=v[(j+1)*nx+i], pt=[];
-    const e=(p,q,x0,y0,x1,y1)=>{if((p<L)!==(q<L)){const t=(L-p)/(q-p);pt.push([(i+x0+(x1-x0)*t)*G,(j+y0+(y1-y0)*t)*G])}};
-    e(a,b,0,0,1,0);e(b,c,1,0,1,1);e(c,d,1,1,0,1);e(d,a,0,1,0,0);
-    for(let k=0;k+1<pt.length;k+=2){x.moveTo(...pt[k]);x.lineTo(...pt[k+1])}
-  }
-  x.stroke();
 }
 
 // ---------- 操作 ----------
@@ -241,7 +238,8 @@ document.addEventListener('click',e=>{
   if(has('close'))return b.closest('dialog').close();
   if(has('copy'))return copy(b);
   if(b.id==='impok')return doImport();
-  if(has('tab'))goTab(d.tab);
+  if(has('filter'))hideDone=!hideDone;
+  else if(has('tab'))goTab(d.tab);
   else if(has('go'))goTab(d.go);
   else if(has('undo'))undo();
   else if(has('ok'))A.msg=null;
