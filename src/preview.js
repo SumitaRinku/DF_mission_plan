@@ -12,7 +12,9 @@ function closePreview(){
 }
 function placePreview(){
   if(!anchor)return;
-  const r=anchor.closest(".slots").getBoundingClientRect(), w=preview.offsetWidth, h=preview.offsetHeight;
+  const slots=anchor.closest('.slots').getBoundingClientRect();
+  const r=slots.height>anchor.offsetHeight+5?anchor.getBoundingClientRect():slots;
+  const w=preview.offsetWidth, h=preview.offsetHeight;
   const gap=10, right=r.right+gap, left=r.left-gap-w;
   const beside=right+w<=innerWidth-gap||left>=gap;
   const x=beside?(right+w<=innerWidth-gap?right:left):(innerWidth-w)/2;
@@ -31,10 +33,10 @@ function showPreview(el,lock=false){
       const items=ITEMS[category][q];
       if(!items)return '';
       return `<section data-grade="${q}"><h4>${q}</h4><div>${Object.entries(items).map(([name,src])=>
-        `<span><img alt="" src="${src}">${name}</span>`).join('')}</div></section>`;
+        `<button type="button" data-item="${name}" aria-label="${q}${name}"><img alt="" src="${src}"></button>`).join('')}</div></section>`;
     }).join('');
-    preview.innerHTML=`<header><b>${category}</b> · ${quality}及以上<button aria-label="关闭物品预览">×</button></header>
-      <div class="samples">${rows}</div><p>收集品示例，实际判定以游戏内为准。</p>`;
+    preview.innerHTML=`<header><b>${category}</b><span>${quality}及以上</span><output></output><button aria-label="关闭物品预览">×</button></header>
+      <div class="samples">${rows}</div>`;
     preview.hidden=false;
     placePreview();
   }
@@ -44,6 +46,14 @@ function delayClose(){
   clearTimeout(leaveTimer);
   if(!pinned)leaveTimer=setTimeout(closePreview,180);
 }
+function identify(e){
+  const button=e.target.closest('[data-item]');
+  if(!button)return;
+  preview.querySelector('output').textContent=button.dataset.item;
+  preview.querySelector('.selected')?.classList.remove('selected');
+  button.classList.add('selected');
+}
+for(const event of ['pointerover','focusin','click'])preview.addEventListener(event,identify);
 const categoryAt=e=>e.target.closest('[data-category]');
 document.addEventListener('pointerover',e=>{
   if(e.pointerType!=='mouse')return;
@@ -65,7 +75,7 @@ document.addEventListener('click',e=>{
     e.preventDefault(); // 避免 label 同时切换目标复选框
     if(anchor===el&&pinned)closePreview();
     else showPreview(el,true);
-  }else if(!preview.contains(e.target)||e.target.closest('button'))closePreview();
+  }else if(!preview.contains(e.target)||e.target.closest('header button'))closePreview();
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&anchor){
@@ -77,7 +87,7 @@ document.addEventListener('keydown',e=>{
   }
 });
 addEventListener('resize',placePreview);
-addEventListener('scroll',()=>{if(pinned)placePreview();else closePreview()});
+addEventListener('scroll',()=>{if(pinned||anchor?.matches(':hover')||preview.matches(':hover'))placePreview();else closePreview()});
 
 return closePreview;
 })();

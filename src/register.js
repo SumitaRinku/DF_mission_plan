@@ -1,5 +1,7 @@
 const CHAIN={}, TASK={}, OBJ={};
 STAGES.forEach(s=>s.chains.forEach(c=>{
+  // 支线号按赛季表的顺序生成，和环节编号、存档 ID 分开。
+  if(!s.pick&&!c.main)c.code??=s.id+'-'+(s.chains.filter(x=>!x.main).indexOf(c)+1);
   if(CHAIN[c.id])throw Error('任务线编号重复 '+c.id);
   c.s=s; CHAIN[c.id]=c;
   c.tasks.forEach((t,i)=>{

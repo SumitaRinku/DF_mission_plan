@@ -42,7 +42,7 @@ function draw(){
 
 function dock(){
   if(A.tab==='plan')return settlementBar();
-  return `<div class="dock"><div class="wrap"><p>${stLabel(STAGE(A.s.stage))} · ${P.short?'可选任务不足，请调整意向':stageDone(A.s,STAGE(A.s.stage))?'已完成':`预计还需 ${P.list.length} 局`}</p>
+  return `<div class="dock"><div class="wrap"><p>${stLabel(STAGE(A.s.stage))}　${P.short?'可选任务不足，请调整意向':stageDone(A.s,STAGE(A.s.stage))?'已完成':`预计还需 ${P.list.length} 局`}</p>
     <button data-undo ${A.hist.length?'':'disabled'}>撤销</button>
     ${A.tab==='prog'?'<button data-tab="side">调整意向</button>':''}
     <button class="go" data-go="plan">查看规划</button></div></div>`;
@@ -55,7 +55,7 @@ function shortCard(st,p=P){
 }
 function addBack(st){
   const no=sidesOf(st).filter(c=>!cd(A.s,c)&&wantOf(A.s,c)==='no');
-  return no.map(c=>`<button data-want="ok" data-c="${c.id}">恢复${c.name}，${worth(st,c.star).trim()}</button>`).join('');
+  return no.map(c=>`<button data-want="ok" data-c="${c.id}">恢复 ${chainTag(c)}${c.name}，${worth(st,c.star).trim()}</button>`).join('');
 }
 const big=o=>o.n>10||o.k==='money'||o.k==='heal';
 function stepper(kind,o,shown,base,max){
@@ -80,7 +80,7 @@ function goalBody(o,ctx){
     const info=tags.map(([k,v])=>v.join(' / '));
     if(o.min)info.push('收益 ≥ '+o.min+' 万哈夫币');
     return `<span class="goal-main"><b class="goal-h">${txt(o.h)}${ctx==='still'&&(o.n>1||o.unit)?' ×'+o.n+(o.unit||''):''}</b>
-      ${info.length?`<span class="soft small">${info.join(' · ')}</span>`:''}</span>`;
+      ${info.length?`<span class="soft small">${info.join('，')}</span>`:''}</span>`;
   }
   const line=tags.map(([k,v])=>`<span class="tags">${k?`<span class="pre">${k}</span>`:''}${v.map(x=>`<span class="tag">${x}</span>`).join('')}</span>`).join('');
   return `<span class="goal-main"><span class="goal-h">${txt(o.h)}${ctx==='still'&&(o.n>1||o.unit)?` ×${o.n}`:''}${ctx==='still'&&o.unit?o.unit:''}</span>
@@ -225,7 +225,7 @@ function preview(){
       if(r){
         pending={r}; const st=STAGE(r.stage);
         const ids=Object.keys(r.rings).filter(id=>CHAIN[id].s.id===r.stage||CHAIN[id].s.pick);
-        html=`<p>已识别${stLabel(st)}的 ${ids.length} 条任务线，未列出的任务线保持不变。</p><ul>${ids.map(id=>{const c=CHAIN[id], i=r.rings[id];return `<li><span>${c.name}</span><span>${i>=c.tasks.length?'全部完成':'进行中：'+c.tasks[i].name}</span></li>`}).join('')}</ul>`;
+        html=`<p>已识别${stLabel(st)}的 ${ids.length} 条任务线，未列出的任务线保持不变。</p><ul>${ids.map(id=>{const c=CHAIN[id], i=r.rings[id];return `<li><span>${chainTag(c)}${c.name}</span><span>${i>=c.tasks.length?'全部完成':'进行中：'+c.tasks[i].name}</span></li>`}).join('')}</ul>`;
       }else html='<p class="warn">未识别到任务名称。请每行填写一个任务名称，例如“过河卒-2”，或检查进度码是否完整。</p>';
     }
   }

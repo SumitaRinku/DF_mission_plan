@@ -29,6 +29,10 @@ assert.equal(X.actionId(imported),STAGES[0].id);
 assert.equal(X.doneCount(imported,mainOf(STAGES[0])),1);
 assert.equal(decode(encode(probe).replace(/^S[0-9]+-/,'S0-')),null);
 if(X.SEASON.id===12){
+assert.equal(CHAIN['2A'].code,'2-1');
+assert.equal(CHAIN['3E'].code,'3-5');
+assert.equal(CHAIN['3H'].code,'3-8');
+assert(!CHAIN['5B'].code&&!CHAIN['3M'].code);
 // 数据完整性：和 kkrb.net 的环数、星数一致
 assert.deepEqual(STAGES.map(s=>mainOf(s).tasks.length),[7,8,8,6,1]);
 assert.deepEqual(STAGES.map(s=>sidesOf(s).reduce((n,c)=>n+c.tasks.length,0)),[20,35,42,0,7]);

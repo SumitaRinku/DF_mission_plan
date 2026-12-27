@@ -1,15 +1,16 @@
 let hideDone=false;
+const chainTag=c=>c.code?`<span class="chain-code" aria-label="支线 ${c.code}">${c.code}</span>`:'';
+const taskTitle=t=>chainTag(t.c)+t.name;
 const mapArt={[BKS]:1,[TIDE]:2,[SPACE]:3,[BOW]:4,[DAM]:5,[AZ]:6};
 function overview(st){
-  const s=A.s, done=stageDone(s,st);
+  const s=A.s;
   const [count,max]=mainProgress(s,st);
   return `<section class="overview" style="--portrait:var(--p4_img${SEASON.portraits[st.id-1]||1})">
-    <div class="season"><b>S${SEASON.id}</b> ${SEASON.name}赛季 <i></i> ${st.pick?'独立进度':st.label}</div>
+    <div class="season"><b>S${SEASON.id}</b> ${SEASON.name}赛季 <i></i> ${st.label}</div>
     <h2>${st.name}</h2>
     <div class="metrics">
       <span>${st.pick?'收集者委托':'主线进度'} <strong>${count}</strong> / ${max}</span>
       ${st.need?`<span>${st.pick?'命运契约':'支线星级'} <strong class="gold">${stars(s,st)}</strong> / ${st.need}</span>`:''}
-      <span>${done?'阶段已完成':P.short?'可选任务不足':`预计还需 <strong>${P.list.length}</strong> 局`}</span>
     </div>
   </section>`;
 }
@@ -28,18 +29,18 @@ function choice(c){
 }
 function rosterRow(c,active){
   const s=A.s,n=doneCount(s,c), t=c.tasks[n], name=c.main?'赛季主线':c.name;
-  const sub=!t?'已完成':c.s.pick?`${contractTip(c)} · ${t.o.filter(o=>od(s,o)).length}/${t.o.length} 目标`:`${n}/${c.tasks.length} 环 · ${c.main?"必做":routeState(c,P)}`;
+  const sub=c.s.pick?contractTip(c):c.main?`共 ${c.tasks.length} 环`:routeState(c,P);
   return `<div class="entry" data-active="${active}" data-id="${c.id}">
-    <button data-inspect="${c.id}" data-f="inspect${c.id}" aria-pressed="${active}"><b>${name} ${!c.main&&!c.s.pick?`<small class="gold">${c.star}★</small>`:''}</b>
+    <button data-inspect="${c.id}" data-f="inspect${c.id}" aria-pressed="${active}"><b>${chainTag(c)}${name} ${!c.main&&!c.s.pick?`<small class="gold">${c.star}★</small>`:''}</b>
       <span class="${t?'soft':'used'}">${sub}</span></button>
     ${c.s.pick?`<span class="${P.chosen.includes(c.id)||!t?'used':'soft'}">${routeState(c,P)}</span>`:
-      `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节">${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1} · ${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
+      `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节">${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1}　${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
   </div>`;
 }
 function detail(c){
   const n=doneCount(A.s,c),t=c.tasks[n], contract=c.s.pick;
   return `<section class="detail chain ${contract?"contract":""} ${c.main?'main':''}">
-    <div class="head"><h3><span class="type">${contract?'契约':c.main?'主线':'支线'}</span>${contract?c.name:t?.name||c.name}</h3>
+    <div class="head"><h3><span class="type">${contract?'契约':c.main?'主线':'支线 '+c.code}</span>${contract?c.name:t?.name||c.name}</h3>
       ${contract||c.main?'':`<span class="gold">${c.star}★</span>`}</div>
     ${!c.main&&t?`<div class="intent"><span class="used">${routeState(c,P)}</span>${choice(c)}</div>`:''}
     ${contract?'':`<div class="rings" role="group" aria-label="${c.name}">${c.tasks.map((x,i)=>`<button data-ring="${i}" data-c="${c.id}" data-f="r${c.id}${i}" class="${i<n?'did':''}" aria-pressed="${i===n}" aria-label="第 ${i+1} 环，${x.name}" title="${x.name}">${i+1}</button>`).join('')}<button class="fin" data-ring="${c.tasks.length}" data-c="${c.id}" data-f="r${c.id}x" aria-pressed="${!t}">已完成</button></div>`}
@@ -51,7 +52,7 @@ function detail(c){
 function collector(st){
   const [count,max]=mainProgress(A.s,st);
   return `<div class="collector"><b>${mainOf(st).name}</b><span class="soft small">已完成次数</span><div class="seg">${Array.from({length:max+1},(_,i)=>`<button data-collector="${i}" data-f="count${i}" aria-pressed="${count===i}">${i}</button>`).join('')}</div>
-    <span>命运契约还需 <b class="gold">${Math.max(0,st.need-stars(A.s,st))}</b> 项</span></div>`;
+</div>`;
 }
 function viewProg(){
   const st=STAGE(A.s.stage), visible=st.chains.filter(c=>(!st.pick||!c.main)&&(!hideDone||!cd(A.s,c)));
@@ -59,7 +60,7 @@ function viewProg(){
   const hint=st.pick?'任选 '+st.need+' 项，可与主支线同局推进。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'主线可与契约并行，最终任务前需完成委托与契约。';
   if(current)focusChain=current.id;
   return `${overview(st)}
-    <div class="stages" style="--count:${STAGES.length}" role="group" aria-label="规划范围">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${SEASON.scenes[x.id-1]||1})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.pick?'委托 '+mainProgress(A.s,x).join('/')+' · 契约 '+stars(A.s,x)+'/'+x.need:x.name}</span></button>`).join('')}</div>
+    <div class="stages" style="--count:${STAGES.length}" role="group" aria-label="规划范围">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${SEASON.scenes[x.id-1]||1})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.pick?'收集者委托':x.name}</span></button>`).join('')}</div>
     ${st.pick?collector(st):''}
     <div class="section-title"><h2>${st.pick?'命运契约':'任务线进度'}</h2><p class="soft small">${hint}</p><button data-filter data-f="filter" aria-pressed="${hideDone}">仅看未完成</button></div>
     ${P.short?shortCard(st):''}
@@ -83,12 +84,12 @@ function viewSide(){
   const p=st.pick?route.contract:route.parts.find(x=>x.st===st), sides=sidesOf(st), have=stars(s,st);
   const planned=sides.filter(c=>p.chosen.includes(c.id));
   const sum=planned.reduce((a,c)=>a+c.star,0), unit=st.pick?'项':'★';
-  return `<div class="section-title"><h2>支线意向</h2><p class="soft small">默认自动凑够${st.pick?'契约数量':'星级'}，只需调整想做或想跳过的任务。</p></div>
+  return `<div class="section-title"><h2>支线意向</h2></div>
     <div class="tabs">${avail.map(x=>`<button data-look="${x.id}" data-f="lk${x.id}" aria-pressed="${x===st}">${x.label}</button>`).join('')}</div>
     <div class="side">
       <section><div class="route"><b>${st.label}</b> 已有 ${have}${unit} ＋ 规划 ${sum}${unit} / 需要 ${st.need}${unit}
         <div class="forecast"><i style="width:${Math.min(100,have/st.need*100)}%"></i><i style="width:${Math.min(100,sum/st.need*100)}%"></i></div>
-        <p class="${p.short?'warn':'soft'}">${p.short?`还差 ${st.need-p.reach}${unit}，请恢复跳过的任务。`:planned.map(c=>c.name).join('、')||'已满足要求'}</p>
+        ${p.short?`<p class="warn">还差 ${st.need-p.reach}${unit}，请恢复跳过的任务。</p>`:''}
       </div>
       <ul class="pick">${sides.map(c=>pickRow(c,p)).join('')}</ul></section>
       <aside><section class="preferences"><h2>自动跳过</h2><p class="small">适用所有阶段，单条设置优先。</p>
@@ -101,7 +102,7 @@ function viewSide(){
 }
 function pickRow(c,p){
   const state=routeState(c,p), skipped=state==='已跳过', why=skipped&&!A.s.want[c.id]?hits(A.s,c).map(k=>AVOID[k].name).join('、'):'';
-  return `<li class="${skipped?'no':''}"><div><h3>${c.name} ${c.s.pick?'':`<span class="gold">${c.star}★</span>`}</h3>
-    <p class="soft small"><span class="${p.chosen.includes(c.id)?'used':''}">${state}</span> · ${why||(c.s.pick?contractTip(c)+' · ':'')+kinds(c)}</p></div>
+  return `<li class="${skipped?'no':''}"><div><h3>${chainTag(c)}${c.name} ${c.s.pick?'':`<span class="gold">${c.star}★</span>`}</h3>
+    <p class="soft small"><span class="${p.chosen.includes(c.id)?'used':''}">${state}</span>　${why||(c.s.pick?contractTip(c)+'，':'')+kinds(c)}</p></div>
     ${cd(A.s,c)?'':choice(c)}</li>`;
 }
