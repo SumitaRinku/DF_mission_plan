@@ -1,64 +1,118 @@
 // 行动阶段按解锁顺序推进，契约可以跨阶段。先求各阶段短路线，再沿整条路线匹配契约。
-// 每条候选保留契约状态与实际分配的目标，最终任务之前才补排放不下的对局。
+// 单独补局可插入两份契约之间，所有必要契约必须排在最终任务之前。
 const toItem=x=>({id:x.t.id,objs:x.use.map(j=>x.t.o[j].id)});
 const itemGoals=item=>item.objs.map(id=>OBJ[id]);
 const routeMaps=g=>MAPS.filter(m=>g.items.every(i=>itemGoals(i).every(o=>!o.m||o.m.includes(m))));
-function attachContracts(s,base,cs,cache,first,limit){
-  const ms=cs.map(c=>{
-    if(!cache.has(c))cache.set(c,machine(s,c));
-    return cache.get(c);
-  });
-  // 每条线每局最多前进一步。已有更短解时，跳过无法追平的组合。
-  if(ms.some(mc=>mc.lb(mc.start)>base.length+limit))return null;
-  let layer=[{ids:ms.map(m=>m.start),moves:[],cost:0}];
-  const done=x=>x.ids.every((id,k)=>ms[k].nodes[id].end);
-  for(let i=0;i<base.length;i++){
-    if(layer.some(done)&&i>1)break;
-    const {g,maps,fixed}=base[i], next=new Map();
-    const store=x=>{
-      const key=x.ids.join(),old=next.get(key);
-      if(!old||x.cost<old.cost)next.set(key,x);
-    };
-    for(const x of layer){
-      store(x);
-      for(const m of (first&&i===0?[first]:maps)){
-        const xs=[];
-        ms.forEach((mc,k)=>{
-          const y=mc.step(x.ids[k],m);
-          if(y&&fits(fixed,y,s.cap))xs.push({...y,k});
-        });
-        if(!xs.length)continue;
-        const options=groups(xs,s.cap);
-        if(xs.length>1)options.push(...xs.map(x=>[x]));
-        for(const set of options){
-          const ids=x.ids.slice();
-          set.forEach(y=>ids[y.k]=y.to);
-          const map=g.m===ANY&&!set.some(y=>y.local)?ANY:m;
-          const cost=x.cost+(map!==g.m ? .15 : 0)+.05*fixed.length*set.length+
-            1.2*Math.max(0,[...fixed,...set].filter(y=>y.t.once).length-1);
-          store({ids,cost,moves:x.moves.concat({i,m:map,items:set.map(toItem)})});
-        }
+// 对固定的主支线路线做动态规划。每次只推进一份契约，完成后再选下一份。
+// 每个位置比较留空、合排和提前补完当前契约。相同剩余状态共享后续解。
+function contractPlan(s,base,first,keep){
+  const left=sidesOf(contracts).filter(c=>!cd(s,c));
+  const must=left.filter(c=>wantOf(s,c)==='must'), opt=left.filter(c=>wantOf(s,c)==='ok');
+  const have=stars(s,contracts), reach=have+[...must,...opt].reduce((n,c)=>n+c.star,0);
+  const short=reach<contracts.need;
+  const sets=have>=contracts.need?[[]]:keep?[must.concat(opt.filter(c=>keep.includes(c.id)))]:
+    short?[[...must,...opt]]:subsets(contracts.need-have,must,opt);
+  const machines=new Map(), memo=new Map();
+  const empty={extra:0,cost:0};
+  const better=(a,b)=>a&&(!b||a.extra<b.extra||a.extra===b.extra&&a.cost<b.cost);
+  const keyOf=cs=>cs.map(c=>c.id).sort().join(',');
+  function choose(i,cs,forced){
+    if(!cs.length)return empty;
+    const key=[i,keyOf(cs),forced].join('/');
+    if(memo.has(key))return memo.get(key);
+    let best=null;
+    for(const c of cs){
+      if(cs.some(x=>x.id===s.accepted)&&c.id!==s.accepted)continue;
+      if(!machines.has(c)){
+        const mc=machine(s,c), t=c.tasks[0];
+        // 各目标地图互斥时，剩余局数可直接相加，避免逐万枚举累计收益。
+        mc.disjoint=c.tasks.length===1&&!t.once&&MAPS.every(m=>t.o.filter(o=>!o.m||o.m.includes(m)).length<=1);
+        machines.set(c,mc);
+      }
+      const mc=machines.get(c);
+      const r=solve(i,mc,mc.start,cs.filter(x=>x!==c),forced);
+      if(better(r,best))best=r;
+    }
+    memo.set(key,best);
+    return best;
+  }
+  function solve(i,mc,id,rest,forced){
+    if(mc.nodes[id].end)return choose(i,rest,forced);
+    const key=[i,mc.c.id,id,keyOf(rest),forced].join('/');
+    if(memo.has(key))return memo.get(key);
+    const slot=base[i];
+    let best=null;
+    if(slot){
+      const {g,maps,fixed}=slot;
+      for(const m of forced?[forced]:maps){
+        const y=mc.step(id,m);
+        if(!y||!fits(fixed,y,s.cap))continue;
+        const next=solve(i+1,mc,y.to,rest,null);
+        if(!next)continue;
+        const map=g.m===ANY&&!y.local&&!forced?ANY:m;
+        const cost=next.cost+.18+(map!==g.m ? .15 : 0)+.05*fixed.length+
+          (y.t.once&&fixed.some(x=>x.t.once)?1.2:0)+.001*i;
+        const r={extra:next.extra,cost,i,m:map,y,next};
+        if(better(r,best))best=r;
+      }
+      const skip=solve(i+1,mc,id,rest,null);
+      if(better(skip,best))best=skip;
+    }
+    // 单独进图也可以放在两份契约之间，给下一份留下更多可合排的局。
+    if(mc.disjoint&&!forced){
+      const n=mc.nodes[id].r.reduce((a,b)=>a+b,0);
+      if(!best||n<=best.extra){
+        const next=choose(i,rest,null);
+        const r={extra:n+next.extra,cost:next.cost+n*.001*(base.length-i),i,mc,id,next};
+        if(better(r,best))best=r;
+      }
+    }else if(!best||best.extra>0){
+      const maps=forced?[forced]:[ANY,...MAPS];
+      const seen=new Set();
+      for(const m of maps){
+        const y=mc.step(id,m);
+        if(!y||seen.has(y.to))continue;
+        seen.add(y.to);
+        if(best&&!mc.disjoint&&1+mc.lb(y.to)>best.extra+base.length-i)continue;
+        const next=solve(i,mc,y.to,rest,null);
+        if(!next)continue;
+        const r={extra:1+next.extra,cost:next.cost+.001*(base.length-i),i,m,y,next,solo:true};
+        if(better(r,best))best=r;
       }
     }
-    const rank=x=>x.ids.reduce((n,id,k)=>n+ms[k].nodes[id].r.reduce((a,b)=>a+b,0),0)+x.cost*.01;
-    layer=[...next.values()].sort((a,b)=>rank(a)-rank(b)).slice(0,10);
+    memo.set(key,best);
+    return best;
   }
   let best=null;
-  for(const x of layer){
-    const extra=[];
-    if(!done(x)){
-      const cap=best?best.extra.length:limit;
-      if(x.ids.some((id,k)=>ms[k].lb(id)>cap))continue;
-      const remaining=ms.map((mc,k)=>({...mc,start:x.ids[k]}));
-      const maxSteps=x.ids.reduce((n,id,k)=>n+ms[k].nodes[id].r.reduce((a,b)=>a+b,0),0);
-      const r=search(remaining,s.cap,24,base.length?null:first,Math.min(cap,maxSteps));
-      if(!r)continue;
-      for(let y=r;y.from;y=y.from)extra.unshift({m:y.m,items:y.set.map(toItem),pre:[],after:[]});
-    }
-    if(!best||extra.length<best.extra.length||extra.length===best.extra.length&&x.cost<best.cost)best={...x,extra};
-    if(!extra.length)break;
+  for(const cs of sets){
+    const penalty=effort(s,cs)+cs.filter(c=>c.tasks.some(t=>t.fr)).length*.8-
+      cs.filter(c=>c.tasks.some(t=>t.o.some(o=>s.p[o.id]))).length;
+    if(best?.extra===0&&penalty>=best.cost)continue;
+    const path=choose(0,cs,first);
+    if(!path)continue;
+    const r={path,extra:path.extra,cost:path.cost+penalty};
+    if(better(r,best))best=r;
   }
-  return best;
+  const collector=cur(s,mainOf(contracts)), now=collector?[collector.id]:[];
+  if(!best)return {list:null,chosen:[],short,reach,now};
+  const list=[],chosen=[];
+  function append(i,m,y,solo){
+    if(!chosen.includes(y.t.c.id))chosen.push(y.t.c.id);
+    list.push({i,m,solo,items:[toItem(y)],pre:[],after:[]});
+  }
+  for(let step=best.path;step.next;step=step.next){
+    const {mc,i}=step;
+    if(!mc){append(i,step.m,step.y,step.solo);continue}
+    let id=step.id;
+    for(const m of [ANY,...MAPS]){
+      let y;
+      while((y=mc.step(id,m))){
+        append(i,m,y,true);
+        id=y.to;
+      }
+    }
+  }
+  return {list,chosen,short,reach,now,extra:best.extra};
 }
 
 // 只缓存行动路线。更改契约偏好、计数或本局勾选时不必重新搜索所有阶段。
@@ -86,30 +140,21 @@ function campaign(s,first){
     g,maps:[...new Set([g.m,...routeMaps(g)])],
     fixed:g.items.map(i=>({t:TASK[i.id],areas:itemGoals(i).map(o=>o.a).filter(Boolean)}))
   }));
-  const left=sidesOf(contracts).filter(c=>!cd(s,c));
-  const must=left.filter(c=>wantOf(s,c)==='must'), opt=left.filter(c=>wantOf(s,c)==='ok');
-  const have=stars(s,contracts), reach=have+[...must,...opt].reduce((n,c)=>n+c.star,0);
-  const short=reach<contracts.need;
-  const sets=have>=contracts.need?[[]]:short?[[...must,...opt]]:subsets(contracts.need-have,must,opt);
-  const cache=new Map();
-  let best;
-  for(const cs of sets){
-    const r=attachContracts(s,base,cs,cache,first,best?.extra.length??Infinity);
-    if(!r)continue;
-    const score=r.cost+effort(s,cs)+.18*r.moves.length+cs.filter(c=>c.tasks.some(t=>t.fr)).length*.8-cs.filter(c=>c.tasks.some(t=>t.o.some(o=>s.p[o.id]))).length;
-    if(!best||r.extra.length<best.extra.length||r.extra.length===best.extra.length&&score<best.score)best={...r,cs,score};
+  const contract=contractPlan(s,base,first);
+  if(!contract.list)return null;
+  const before=new Map();
+  for(const move of contract.list){
+    const g=slots[move.i];
+    if(move.solo){
+      if(!before.has(g))before.set(g,[]);
+      before.get(g).push(move);
+    }else{
+      g.m=move.m;
+      g.items.push(...move.items);
+    }
   }
-  if(!best)return null;
-  for(const move of best.moves){
-    const g=base[move.i].g;
-    g.m=move.m;
-    g.items.push(...move.items);
-  }
-  const tail=parts.at(-1).list;
-  const gate=SEASON.beforeFinal?tail.findIndex(g=>g.items.some(i=>TASK[i.id]===final)):-1;
-  tail.splice(gate<0?tail.length:gate,0,...best.extra);
-  const collector=cur(s,mainOf(contracts));
-  const contract={short,reach,chosen:best.cs.map(c=>c.id),list:[...best.moves,...best.extra],now:collector?[collector.id]:[]};
+  for(const p of parts)p.list=p.list.flatMap(g=>[...(before.get(g)||[]),g]);
+  parts.at(-1).list.push(...(before.get(undefined)||[]));
   // 同一累计目标跨局时，后续预览只显示当局增量，最后一局按剩余量截断。
   const progress={...s.p};
   for(const part of parts)for(const g of part.list){
@@ -122,10 +167,10 @@ function campaign(s,first){
     }
   }
   const total=parts.reduce((n,p)=>n+p.list.length,0);
-  const blocked=needsContracts({...s,stage:stage.id})&&!best.extra.length;
+  const blocked=needsContracts({...s,stage:stage.id})&&!contract.extra;
   const result={...current,chosen:current.chosen.concat(contract.chosen),now:current.now.concat(contract.now),
-    contract,parts,total,merged:best.moves.length,extra:best.extra.length,blocked,
-    incomplete:short||parts.some(p=>p.short)};
+    contract,parts,total,merged:contract.list.length-contract.extra,extra:contract.extra,blocked,
+    incomplete:contract.short||parts.some(p=>p.short)};
   if(first&&result.list[0]?.m!==first)return null;
   return result;
 }

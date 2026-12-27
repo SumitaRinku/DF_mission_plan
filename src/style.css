@@ -569,3 +569,15 @@ html{scroll-padding-block:110px 90px}
  .acts button{padding-inline:5px;font-size:13px}
  .bar h1 svg{display:none}
 }
+.contract-status,.mission [data-accept]{background:#0d171c;color:var(--ink);border:1px solid #44545a;padding:5px 8px;cursor:pointer;min-height:34px;font-size:13px}
+.entry .contract-status{width:96px;margin-right:8px}
+.contract-status[data-status=accepted],.mission [data-accept]{color:var(--green);border-color:#30866b}
+.contract-status[data-status=locked]{color:var(--soft)}
+.contract-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.contract-controls .seg button{padding-inline:10px}
+@media(max-width:1080px){.pick li:has(.contract-controls){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){.contract-controls .seg button{padding-inline:6px}}
+.contract-order{background:var(--panel);padding:14px 18px}
+.contract-order p{display:flex;gap:12px;align-items:baseline;font-size:15px}
+.contract-order p span{min-width:54px;font-size:13px}
+.contract-order button{font-size:13px;min-height:32px;padding:4px 10px}

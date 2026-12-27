@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {core as src} from './season.mjs';
-const names='campaign,itemGoals,SEASON,selectTrack,actionId,mainProgress,needsContracts,contracts,STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf,wantOf,doneCount,clash';
+const names='campaign,setContract,itemGoals,SEASON,selectTrack,actionId,mainProgress,needsContracts,contracts,STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf,wantOf,doneCount,clash';
 const X=vm.runInThisContext(`(()=>{${src}\nreturn {${names}}})()`);
 const {STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf}=X;
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
@@ -110,7 +110,7 @@ if(X.SEASON.id===12){
  const d=decode(encode(s));assert.deepEqual(d.p,s.p);
  X.selectTrack(d,4);assert(X.needsContracts(d));
  setRing(d,CHAIN['5G'],1);assert(!X.needsContracts(d));
- d.p['5D1.0']=150;
+ X.setContract(d,CHAIN['5D'],'accepted');d.p['5D1.0']=150;
  const failed=settle(d,{items:[]},{},false).s;
  assert(!failed.p['5D1.0']);assert(cd(failed,CHAIN['5B']));
  const mixed=recognize('破碎音符\n生命线 已完成','doing');
@@ -165,6 +165,55 @@ assert(!taskItems('资料情报','紫色').some(r=>r[1]==='袖珍录像带'));
 assert.equal(taskItems('电子物品','未知').length,0);
 // 逐局执行跨阶段路线，检查并行契约、冲突、前置和预计总数。
 if(X.SEASON.id===12){
+  // 所有有序契约组合均逐局回放。已接取优先，未完成前不得穿插另一份。
+  const pool=sidesOf(X.contracts);
+  for(const first of pool)for(const second of pool){
+    if(first===second)continue;
+    let s=newState();
+    s.want[first.id]='no';
+    s.want[second.id]='must';
+    X.setContract(s,first,'accepted');
+    for(const c of pool)if(c!==first&&c!==second)X.setContract(s,c,'locked');
+    s=decode(encode(s));
+    assert.equal(s.accepted,first.id);
+    assert.equal(s.locked.length,pool.length-2);
+    const p=X.campaign(s);
+    same(p.contract.chosen,[first.id,second.id]);
+    assert.equal(p.total,p.parts.flatMap(part=>part.list).length);
+    for(const g of p.parts.flatMap(part=>part.list)){
+      const items=g.items.filter(x=>TASK[x.id].c.s.pick);
+      assert(items.length<=1);
+      if(!items.length)continue;
+      const c=TASK[items[0].id].c;
+      assert.equal(c,cd(s,first)?second:first);
+      s=settle(s,{items},g.amounts,true).s;
+      assert.equal(s.accepted,cd(s,c)?null:c.id);
+    }
+    assert(cd(s,first)&&cd(s,second));
+  }
+  {
+    const s=newState(),a=CHAIN['5D'],b=CHAIN['5E'];
+    s.p['5D1.0']=100;s.p['5E1.0']=1;
+    X.setContract(s,a,'accepted');
+    X.setContract(s,b,'accepted');
+    assert.equal(s.accepted,b.id);
+    assert.equal(s.p['5D1.0'],100);
+    const failed=settle(s,{items:[]},{},false).s;
+    assert.equal(failed.p['5D1.0'],100);
+    assert(!failed.p['5E1.0']);
+    assert.equal(failed.accepted,b.id);
+    X.setContract(s,b,'locked');
+    assert(!s.accepted);
+    assert.equal(X.wantOf(s,b),'no');
+    for(const c of pool)X.setContract(s,c,'locked');
+    s.stage=4;setRing(s,CHAIN['4M'],5);
+    const p=X.campaign(s);
+    assert(p.blocked&&p.contract.short&&!p.contract.chosen.length);
+    X.setContract(s,a,'open');
+    assert.equal(X.wantOf(s,a),'ok');
+    s.rate.money=1;
+    assert.equal(X.campaign(s).extra,500);
+  }
   for(const must of [[],['5F','5A'],['5D','5C'],['5E','5G']]){
     let s=newState(),runs=0,merged=0;
     s.want=Object.fromEntries(must.map(id=>[id,'must']));
@@ -184,6 +233,7 @@ if(X.SEASON.id===12){
       assert(!p.blocked);
       const g=p.list[0], tick={};
       const tasks=g.items.map(i=>TASK[i.id]);
+      assert(tasks.filter(t=>t.c.s.pick).length<=1);
       if(tasks.some(t=>t.c.s.pick)&&tasks.some(t=>!t.c.s.pick))merged++;
       if(tasks.includes(mainOf(STAGES.at(-2)).tasks.at(-1)))assert(stageDone(s,X.contracts));
       for(const item of g.items){

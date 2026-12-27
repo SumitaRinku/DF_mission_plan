@@ -20,20 +20,28 @@ const contractTip=c=>{
   const t=c.tasks[0];
   return t.once?'单局完成':t.fr?'撤离失败重置':'可跨局累计';
 };
-const routeState=(c,p)=>cd(A.s,c)?'已完成':p.chosen.includes(c.id)?'已规划':wantOf(A.s,c)==='no'?'已跳过':'备选';
+function contractStatus(c){
+  if(cd(A.s,c))return '<span class="used">已完成</span>';
+  const status=A.s.accepted===c.id?'accepted':A.s.locked?.includes(c.id)?'locked':'open';
+  return `<select class="contract-status" data-contract="${c.id}" data-f="status${c.id}" data-status="${status}" aria-label="${c.name}接取状态">
+    ${[['open','可接取'],['accepted','已接取'],['locked','未开放']].map(([v,label])=>`<option value="${v}" ${status===v?'selected':''}>${label}</option>`).join('')}
+  </select>`;
+}
+const routeState=(c,p)=>cd(A.s,c)?'已完成':A.s.accepted===c.id?'已接取':A.s.locked?.includes(c.id)?'未开放':p.chosen.includes(c.id)?'已规划':wantOf(A.s,c)==='no'?'已跳过':'备选';
 function choice(c){
   const w=wantOf(A.s,c);
   if(cd(A.s,c))return '<span class="used">已完成</span>';
+  if(A.s.accepted===c.id||A.s.locked?.includes(c.id))return '';
   return `<div class="seg" role="group" aria-label="${c.name} 的规划意向">${[['must','必做'],['ok',hits(A.s,c).length?'可选':'自动'],['no','跳过']].map(([k,t])=>
     `<button data-want="${k}" data-c="${c.id}" aria-pressed="${w===k}" data-f="w${c.id}${k}">${t}</button>`).join('')}</div>`;
 }
 function rosterRow(c,active){
   const s=A.s,n=doneCount(s,c), t=c.tasks[n], name=c.main?'赛季主线':c.name;
-  const sub=c.s.pick?contractTip(c):c.main?`共 ${c.tasks.length} 环`:routeState(c,P);
+  const sub=c.s.pick?(t&&P.chosen.includes(c.id)?'第 '+(P.chosen.indexOf(c.id)+1)+' 份，':'')+contractTip(c):c.main?`共 ${c.tasks.length} 环`:routeState(c,P);
   return `<div class="entry" data-active="${active}" data-id="${c.id}">
     <button data-inspect="${c.id}" data-f="inspect${c.id}" aria-pressed="${active}"><b>${chainTag(c)}${name} ${!c.main&&!c.s.pick?`<small class="gold">${c.star}★</small>`:''}</b>
       <span class="${t?'soft':'used'}">${sub}</span></button>
-    ${c.s.pick?`<span class="${P.chosen.includes(c.id)||!t?'used':'soft'}">${routeState(c,P)}</span>`:
+    ${c.s.pick?contractStatus(c):
       `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节">${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1}　${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
   </div>`;
 }
@@ -45,8 +53,8 @@ function detail(c){
     ${!c.main&&t?`<div class="intent"><span class="used">${routeState(c,P)}</span>${choice(c)}</div>`:''}
     ${contract?'':`<div class="rings" role="group" aria-label="${c.name}">${c.tasks.map((x,i)=>`<button data-ring="${i}" data-c="${c.id}" data-f="r${c.id}${i}" class="${i<n?'did':''}" aria-pressed="${i===n}" aria-label="第 ${i+1} 环，${x.name}" title="${x.name}">${i+1}</button>`).join('')}<button class="fin" data-ring="${c.tasks.length}" data-c="${c.id}" data-f="r${c.id}x" aria-pressed="${!t}">已完成</button></div>`}
     ${t?`<div class="now">${mapTag(t)}${limit(t)}${needs(t)}</div>
-      ${t.o.map(o=>t.once?stillRow(o):fixRow(o)).join('')}`:'<p class="used">已完成</p>'}
-    ${contract||t?.once?`<button class="quick" data-c="${c.id}" data-ring="${t?n+1:0}" data-f="complete${c.id}">${t?(contract?'完成此契约':'完成当前环节'):'恢复为未完成'}</button>`:''}
+      ${t.o.map(o=>t.once||A.s.locked?.includes(c.id)?stillRow(o):fixRow(o)).join('')}`:'<p class="used">已完成</p>'}
+    ${!A.s.locked?.includes(c.id)&&(contract||t?.once)?`<button class="quick" data-c="${c.id}" data-ring="${t?n+1:0}" data-f="complete${c.id}">${t?(contract?'完成此契约':'完成当前环节'):'恢复为未完成'}</button>`:''}
   </section>`;
 }
 function collector(st){
@@ -56,8 +64,8 @@ function collector(st){
 }
 function viewProg(){
   const st=STAGE(A.s.stage), visible=st.chains.filter(c=>(!st.pick||!c.main)&&(!hideDone||!cd(A.s,c)));
-  const current=visible.find(c=>c.id===focusChain)||visible.find(c=>P.chosen.includes(c.id))||visible[0];
-  const hint=st.pick?'任选 '+st.need+' 项，可与主支线同局推进。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'主线可与契约并行，最终任务前需完成委托与契约。';
+  const current=visible.find(c=>c.id===focusChain)||visible.find(c=>c.id===A.s.accepted)||visible.find(c=>P.chosen.includes(c.id))||visible[0];
+  const hint=st.pick?'完成 '+st.need+' 份。一次只接一份，可与主支线同局推进。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'主线可与契约并行，最终任务前需完成委托与契约。';
   if(current)focusChain=current.id;
   return `${overview(st)}
     <div class="stages" style="--count:${STAGES.length}" role="group" aria-label="规划范围">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${SEASON.scenes[x.id-1]||1})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.pick?'收集者委托':x.name}</span></button>`).join('')}</div>
@@ -89,9 +97,9 @@ function viewSide(){
     <div class="side">
       <section><div class="route"><b>${st.label}</b> 已有 ${have}${unit} ＋ 规划 ${sum}${unit} / 需要 ${st.need}${unit}
         <div class="forecast"><i style="width:${Math.min(100,have/st.need*100)}%"></i><i style="width:${Math.min(100,sum/st.need*100)}%"></i></div>
-        ${p.short?`<p class="warn">还差 ${st.need-p.reach}${unit}，请恢复跳过的任务。</p>`:''}
+        ${p.short?`<p class="warn">还差 ${st.need-p.reach}${unit}，请${st.pick?'核对开放状态和意向':'恢复跳过的任务'}。</p>`:''}
       </div>
-      ${st.pick?'<p class="small soft">按游戏内开放情况设置。已接取的契约选“必做”，未开放的选“跳过”，开放后再改回“自动”。</p>':''}
+      ${st.pick?'<p class="small soft">未开放的契约不排局。切换已接取契约会保留原契约进度。</p>':''}
       <ul class="pick">${sides.map(c=>pickRow(c,p)).join('')}</ul></section>
       <aside><section class="preferences"><h2>自动跳过</h2><p class="small">适用所有阶段，单条设置优先。</p>
         <div class="checks">${Object.entries(AVOID).map(([k,a])=>`<label><input type="checkbox" data-avoid="${k}" data-f="a${k}" ${s.avoid.includes(k)?'checked':''}>${a.name}</label>`).join('')}</div>
@@ -105,5 +113,5 @@ function pickRow(c,p){
   const state=routeState(c,p), skipped=state==='已跳过', why=skipped&&!A.s.want[c.id]?hits(A.s,c).map(k=>AVOID[k].name).join('、'):'';
   return `<li class="${skipped?'no':''}"><div><h3>${chainTag(c)}${c.name} ${c.s.pick?'':`<span class="gold">${c.star}★</span>`}</h3>
     <p class="soft small"><span class="${p.chosen.includes(c.id)?'used':''}">${state}</span>　${why||(c.s.pick?contractTip(c)+'，':'')+kinds(c)}</p></div>
-    ${cd(A.s,c)?'':choice(c)}</li>`;
+    ${cd(A.s,c)?'':c.s.pick?`<div class="contract-controls">${contractStatus(c)}${choice(c)}</div>`:choice(c)}</li>`;
 }

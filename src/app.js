@@ -51,11 +51,12 @@ function dock(){
 // ---------- 进图规划 ----------
 function shortCard(st,p=P){
   if(!p.short||stageDone(A.s,st))return '';
-  return `<div class="alert"><p>${stLabel(st)}需要${worth(st,st.need)}，当前可选支线合计${worth(st,p.reach)}，无法达成解锁条件。</p>${addBack(st)}</div>`;
+  return `<div class="alert"><p>${stLabel(st)}需要${worth(st,st.need)}，当前可选${st.pick?'契约':'支线'}合计${worth(st,p.reach)}，无法达成解锁条件。</p>${addBack(st)}</div>`;
 }
 function addBack(st){
   const no=sidesOf(st).filter(c=>!cd(A.s,c)&&wantOf(A.s,c)==='no');
-  return no.map(c=>`<button data-want="ok" data-c="${c.id}">恢复 ${chainTag(c)}${c.name}，${worth(st,c.star).trim()}</button>`).join('');
+  const locked=no.filter(c=>A.s.locked?.includes(c.id));
+  return (locked.length?`<button data-statuspage="locked">核对未开放契约</button>`:'')+no.filter(c=>!locked.includes(c)).map(c=>`<button data-want="ok" data-c="${c.id}">恢复 ${chainTag(c)}${c.name}，${worth(st,c.star).trim()}</button>`).join('');
 }
 const big=o=>o.n>10||o.k==='money'||o.k==='heal';
 function stepper(kind,o,shown,base,max){
@@ -132,6 +133,7 @@ function setFix(id,v){
   const o=OBJ[id], c=o.task.c; snap();
   v=Math.max(0,Math.min(o.n,Math.round(v)||0)); if(v)A.s.p[id]=v;else delete A.s.p[id];
   if(!td(A.s,o.task))c.tasks.slice(o.task.i+1).forEach(t=>clean(A.s,t));
+  if(cd(A.s,c))setContract(A.s,c,'open');
   if(A.tab!=='plan')touch();
   A.msg=null;
 }
@@ -158,6 +160,8 @@ document.addEventListener('click',e=>{
   if(b.id==='impok')return doImport();
   if(has('filter'))hideDone=!hideDone;
   else if(has('inspect')){focusChain=d.inspect}
+  else if(has('statuspage')){selectTrack(A.s,contracts.id);focusChain=d.statuspage==='locked'?A.s.locked[0]:A.s.accepted||route.contract.chosen[0];hideDone=false;goTab('prog')}
+  else if(has('accept')){snap();setContract(A.s,CHAIN[d.accept],'accepted');A.msg=null}
   else if(has('collector')){if(mainProgress(A.s,contracts)[0]===+d.collector)return;setFix(mainOf(contracts).tasks[0].o[0].id,+d.collector)}
   else if(has('auto')){snap();sidesOf(STAGE(+d.auto)).forEach(c=>delete A.s.want[c.id]);touch()}
   else if(has('tab'))goTab(d.tab);
@@ -194,7 +198,14 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target, d=t.dataset, has=k=>k in d;
-  if(has('switchmap')){if(!changeMap(t.value)){t.value=route.list[0].m;return}}
+  if(has('contract')){
+    snap();
+    setContract(A.s,CHAIN[d.contract],t.value);
+    focusChain=d.contract;
+    A.msg=null;
+    touch();
+  }
+  else if(has('switchmap')){if(!changeMap(t.value)){t.value=route.list[0].m;return}}
   else if(has('jump')){snap();focusChain=d.jump;setRing(A.s,CHAIN[d.jump],+t.value);touch();A.msg=null}
   else if(has('tick'))setTick(d.tick,t.checked?1:0);
   else if(has('fix'))setFix(d.fix,t.checked?1:0);

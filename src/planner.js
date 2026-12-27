@@ -1,6 +1,6 @@
 // 进度状态与规划算法。不碰 DOM，node test.mjs 直接测这个文件。
 
-const newState=()=>({stage:1,p:{},want:{},avoid:[],cap:3,rate:{},due:SEASON.due});
+const newState=()=>({stage:1,accepted:null,locked:[],p:{},want:{},avoid:[],cap:3,rate:{},due:SEASON.due});
 const od=(s,o)=>(s.p[o.id]||0)>=o.n;
 const td=(s,t)=>t.o.every(o=>od(s,o));
 const cd=(s,c)=>c.tasks.every(t=>td(s,t));
@@ -31,11 +31,19 @@ const rateOf=(s,k)=>s.rate[k]||KINDS[k].rate||1;
 
 // 支线意向：手动选过的优先，否则看有没有踩到“不想碰的内容”
 const hits=(s,c)=>s.avoid.filter(a=>c.tasks.some(t=>!td(s,t)&&t.o.some(o=>!od(s,o)&&AVOID[a].test(t,o))));
-const wantOf=(s,c)=>s.want[c.id]||(hits(s,c).length?'no':'ok');
+function setContract(s,c,status){
+  if(!c?.s?.pick||c.main)return;
+  s.locked=(s.locked||[]).filter(id=>id!==c.id);
+  if(s.accepted===c.id)s.accepted=null;
+  if(cd(s,c))return;
+  if(status==='accepted')s.accepted=c.id;
+  if(status==='locked')s.locked.push(c.id);
+}
+const wantOf=(s,c)=>s.locked?.includes(c.id)?'no':s.accepted===c.id?'must':s.want[c.id]||(hits(s,c).length?'no':'ok');
 
 const clean=(s,t)=>t.o.forEach(o=>delete s.p[o.id]);
 // 把一条线设到第 i 环（之前的算完成，这环和之后清零）
-function setRing(s,c,i){c.tasks.forEach((t,j)=>{if(j<i)t.o.forEach(o=>s.p[o.id]=o.n);else if(j>i||td(s,t))clean(s,t)})}
+function setRing(s,c,i){c.tasks.forEach((t,j)=>{if(j<i)t.o.forEach(o=>s.p[o.id]=o.n);else if(j>i||td(s,t))clean(s,t)});if(cd(s,c))setContract(s,c,'open')}
 
 // ---------- 单条线的状态机：只看“在这张图打一局后变成什么样” ----------
 function machine(s,c){
@@ -161,6 +169,7 @@ const effort=(s,cs)=>cs.reduce((n,c)=>n+c.tasks.filter(t=>!td(s,t)).reduce((k,t)
 // 返回 {list, chosen, short, reach, now}
 //   list  [{m, items:[{id,objs}], pre:[局外任务]}]   now 现在就能做的局外任务
 function plan(s,stageId,first,keep,minimize=false){
+  if(STAGE(stageId).pick)return contractPlan(s,[],first,keep);
   const st=STAGE(stageId), main=mainOf(st), left=sidesOf(st).filter(c=>!cd(s,c));
   const must=left.filter(c=>wantOf(s,c)==='must'), opt=left.filter(c=>wantOf(s,c)==='ok');
   const have=stars(s,st), sum=a=>a.reduce((n,c)=>n+c.star,0);
@@ -200,21 +209,36 @@ function altMaps(s,stageId,chosen){
 // tick: {目标id: 本局推进数}   out: 是否撤离成功
 function settle(s,g,tick,out){
   const n=JSON.parse(JSON.stringify(s)), notes=[], got=[], touched=new Set();
+  let active=s.accepted;
   g.items.forEach(({id,objs})=>{
     const t=TASK[id]; if(t!==cur(s,t.c))return;
+    if(t.c.s.pick&&!t.c.main){
+      if(s.locked?.includes(t.c.id)||active&&active!==t.c.id)return;
+      if(objs.some(k=>tick[k]>0))active=n.accepted=t.c.id;
+    }
     let any=false, lost=false; touched.add(id);
     t.o.forEach(o=>{
       const v=tick[o.id]||0; if(!v||od(s,o)||!objs.includes(o.id))return;
       if(o.ex&&!out){lost=true;return}
       n.p[o.id]=Math.min(o.n,(s.p[o.id]||0)+v); any=true;
     });
-    if(td(n,t)){got.push(id);return}
+    if(td(n,t)){got.push(id);if(cd(n,t.c))setContract(n,t.c,'open');return}
     if(t.once){if(any)notes.push(`${t.name}：未在单局内完成，进度已重置`);clean(n,t)}
     else if(t.fr&&!out){if(any||t.o.some(o=>s.p[o.id]))notes.push(`${t.name}：撤离失败，进度已重置`);clean(n,t)}
     else if(any)notes.push(`${t.name}：部分完成，剩余目标已重新规划`);
     if(lost&&!t.once&&!t.fr)notes.push(`${t.name}：部分目标需成功撤离，本局未计入`);
   });
-  if(!out)[STAGE(actionId(s)),contracts].flatMap(st=>st.chains).forEach(c=>{const t=cur(n,c);if(t&&t.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){clean(n,t);notes.push(`${t.name}：撤离失败，进度已重置`)}});
+  if(!out){
+    const affected=[...STAGE(actionId(s)).chains];
+    if(active)affected.push(CHAIN[active]);
+    for(const c of affected){
+      const t=cur(n,c);
+      if(t?.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){
+        clean(n,t);
+        notes.push(`${t.name}：撤离失败，进度已重置`);
+      }
+    }
+  }
   return {s:n,notes,got};
 }
 
@@ -226,7 +250,7 @@ function encode(s){
     const i=doneCount(s,ch); if(i)c[ch.id]=i;
     const t=ch.tasks[i]; if(t)t.o.forEach(x=>{if(s.p[x.id])o[x.id]=s.p[x.id]});
   }));
-  const d={v:SEASON.id,s:s.stage,action:actionId(s),c,o,w:s.want,a:s.avoid,k:s.cap,r:s.rate,d:s.due};
+  const d={v:SEASON.id,s:s.stage,action:actionId(s),accepted:s.accepted,locked:s.locked,c,o,w:s.want,a:s.avoid,k:s.cap,r:s.rate,d:s.due};
   const b=new TextEncoder().encode(JSON.stringify(d));
   return 'S'+SEASON.id+'-'+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
@@ -240,6 +264,10 @@ function decode(text){
   for(const k in d.c||{})if(CHAIN[k])setRing(s,CHAIN[k],int(d.c[k],0,CHAIN[k].tasks.length));
   for(const k in d.o||{})if(OBJ[k]&&cur(s,OBJ[k].task.c)===OBJ[k].task){const v=int(d.o[k],0,OBJ[k].n);if(v)s.p[k]=v}
   for(const k in d.w||{})if(CHAIN[k]&&['must','ok','no'].includes(d.w[k]))s.want[k]=d.w[k];
+  for(const c of sidesOf(contracts)){
+    if(Array.isArray(d.locked)&&d.locked.includes(c.id))setContract(s,c,'locked');
+    else if(d.accepted===c.id)setContract(s,c,'accepted');
+  }
   s.avoid=(Array.isArray(d.a)?d.a:[]).filter(a=>Object.hasOwn(AVOID,a));
   s.cap=int(d.k,2,9);
   for(const k in d.r||{})if(KINDS[k]&&KINDS[k].rate)s.rate[k]=int(d.r[k],1,999);

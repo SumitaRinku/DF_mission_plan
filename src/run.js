@@ -70,6 +70,7 @@ function taskBlock(item){
   const visible=goals.filter(o=>!hideMarked||!marked(o));
   return `<section class="mission" data-kind="${kind}">
     <header><span class="type">${t.c.code?`支线 ${t.c.code}`:kind}</span><h3>${t.name}</h3>${limit(t)}
+      ${t.c.s.pick?(A.s.accepted===t.c.id?'<span class="used small">已接取</span>':`<button data-accept="${t.c.id}">标记已接取</button>`):''}
       ${ready?`<button data-fill="${item.id}" data-f="fill${item.id}">${all?'取消勾选':'本局达标'}</button>`:''}</header>
     ${ready?(visible.map(tickRow).join('')||'<p class="used">本局计划已达标</p>'):`<p class="gold small">先完成局外任务「${cur(A.s,t.c).name}」才可推进</p>${goals.map(stillRow).join('')}`}
   </section>`;
@@ -86,6 +87,10 @@ function queue(){
   if(!q.length)return '<p class="soft">本阶段暂无后续对局。</p>';
   return q.map((g,i)=>{
     const number=i+(route.blocked?1:2), key='run'+number, pre=g.pre.map(id=>TASK[id].name);
+    for(const item of g.items){
+      const c=TASK[item.id].c;
+      if(c.s.pick&&A.s.accepted!==c.id&&!route.list.slice(0,number-1).some(prev=>prev.items.some(x=>TASK[x.id].c===c)))pre.push('接取「'+c.name+'」');
+    }
     if(SEASON.beforeFinal&&!stageDone(A.s,contracts)&&g.items.some(x=>TASK[x.id]===mainOf(actions.at(-1)).tasks.at(-1)))pre.unshift('完成委托与契约');
     return `<details class="future" data-d="${key}" ${openSet.has(key)?'open':''}>
       <summary><span class="num">${String(number).padStart(2,'0')}</span><b>${g.m}</b><span class="preview-names">${g.items.map(x=>taskTitle(TASK[x.id])).join('、')}</span></summary>
@@ -103,6 +108,7 @@ function doneCard(){
 function viewPlan(){
   const g=activeRun(), p=route, tools=g?prep(g):[];
   const done=finishedStage(p);
+  const order=p.contract.chosen.map(id=>CHAIN[id]);
   const urgent=p.blocked||g?.items.some(i=>!unlocked(i));
   return `<div class="plan">
     <div class="stack">
@@ -116,6 +122,8 @@ function viewPlan(){
     </div>
     <aside class="stack">
       ${urgent?'':offCard()}
+      ${order.length?`<section class="contract-order"><div class="head"><h2>契约顺序</h2><button data-statuspage>调整契约</button></div>
+        ${order.map((c,i)=>`<p><span class="${i?'soft':'used'}">${i?'第 '+(i+1)+' 份':A.s.accepted===c.id?'已接取':'先接取'}</span>${c.name}</p>`).join('')}</section>`:''}
       <section class="upcoming"><div class="head"><h2>后续行动</h2><button data-tab="side">调整意向</button></div>${queue()}</section>
       <details class="brief" data-d="box" ${openSet.has('box')?'open':''}><summary>安全箱进度与目标日期</summary>${boxCard()}</details>
     </aside>

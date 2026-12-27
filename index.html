@@ -578,6 +578,18 @@ html{scroll-padding-block:110px 90px}
  .acts button{padding-inline:5px;font-size:13px}
  .bar h1 svg{display:none}
 }
+.contract-status,.mission [data-accept]{background:#0d171c;color:var(--ink);border:1px solid #44545a;padding:5px 8px;cursor:pointer;min-height:34px;font-size:13px}
+.entry .contract-status{width:96px;margin-right:8px}
+.contract-status[data-status=accepted],.mission [data-accept]{color:var(--green);border-color:#30866b}
+.contract-status[data-status=locked]{color:var(--soft)}
+.contract-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.contract-controls .seg button{padding-inline:10px}
+@media(max-width:1080px){.pick li:has(.contract-controls){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){.contract-controls .seg button{padding-inline:6px}}
+.contract-order{background:var(--panel);padding:14px 18px}
+.contract-order p{display:flex;gap:12px;align-items:baseline;font-size:15px}
+.contract-order p span{min-width:54px;font-size:13px}
+.contract-order button{font-size:13px;min-height:32px;padding:4px 10px}
 </style>
 </head>
 <body>
@@ -888,7 +900,7 @@ STAGES.forEach(s=>s.chains.forEach(c=>{
 
 // 进度状态与规划算法。不碰 DOM，node test.mjs 直接测这个文件。
 
-const newState=()=>({stage:1,p:{},want:{},avoid:[],cap:3,rate:{},due:SEASON.due});
+const newState=()=>({stage:1,accepted:null,locked:[],p:{},want:{},avoid:[],cap:3,rate:{},due:SEASON.due});
 const od=(s,o)=>(s.p[o.id]||0)>=o.n;
 const td=(s,t)=>t.o.every(o=>od(s,o));
 const cd=(s,c)=>c.tasks.every(t=>td(s,t));
@@ -919,11 +931,19 @@ const rateOf=(s,k)=>s.rate[k]||KINDS[k].rate||1;
 
 // 支线意向：手动选过的优先，否则看有没有踩到“不想碰的内容”
 const hits=(s,c)=>s.avoid.filter(a=>c.tasks.some(t=>!td(s,t)&&t.o.some(o=>!od(s,o)&&AVOID[a].test(t,o))));
-const wantOf=(s,c)=>s.want[c.id]||(hits(s,c).length?'no':'ok');
+function setContract(s,c,status){
+  if(!c?.s?.pick||c.main)return;
+  s.locked=(s.locked||[]).filter(id=>id!==c.id);
+  if(s.accepted===c.id)s.accepted=null;
+  if(cd(s,c))return;
+  if(status==='accepted')s.accepted=c.id;
+  if(status==='locked')s.locked.push(c.id);
+}
+const wantOf=(s,c)=>s.locked?.includes(c.id)?'no':s.accepted===c.id?'must':s.want[c.id]||(hits(s,c).length?'no':'ok');
 
 const clean=(s,t)=>t.o.forEach(o=>delete s.p[o.id]);
 // 把一条线设到第 i 环（之前的算完成，这环和之后清零）
-function setRing(s,c,i){c.tasks.forEach((t,j)=>{if(j<i)t.o.forEach(o=>s.p[o.id]=o.n);else if(j>i||td(s,t))clean(s,t)})}
+function setRing(s,c,i){c.tasks.forEach((t,j)=>{if(j<i)t.o.forEach(o=>s.p[o.id]=o.n);else if(j>i||td(s,t))clean(s,t)});if(cd(s,c))setContract(s,c,'open')}
 
 // ---------- 单条线的状态机：只看“在这张图打一局后变成什么样” ----------
 function machine(s,c){
@@ -1049,6 +1069,7 @@ const effort=(s,cs)=>cs.reduce((n,c)=>n+c.tasks.filter(t=>!td(s,t)).reduce((k,t)
 // 返回 {list, chosen, short, reach, now}
 //   list  [{m, items:[{id,objs}], pre:[局外任务]}]   now 现在就能做的局外任务
 function plan(s,stageId,first,keep,minimize=false){
+  if(STAGE(stageId).pick)return contractPlan(s,[],first,keep);
   const st=STAGE(stageId), main=mainOf(st), left=sidesOf(st).filter(c=>!cd(s,c));
   const must=left.filter(c=>wantOf(s,c)==='must'), opt=left.filter(c=>wantOf(s,c)==='ok');
   const have=stars(s,st), sum=a=>a.reduce((n,c)=>n+c.star,0);
@@ -1088,21 +1109,36 @@ function altMaps(s,stageId,chosen){
 // tick: {目标id: 本局推进数}   out: 是否撤离成功
 function settle(s,g,tick,out){
   const n=JSON.parse(JSON.stringify(s)), notes=[], got=[], touched=new Set();
+  let active=s.accepted;
   g.items.forEach(({id,objs})=>{
     const t=TASK[id]; if(t!==cur(s,t.c))return;
+    if(t.c.s.pick&&!t.c.main){
+      if(s.locked?.includes(t.c.id)||active&&active!==t.c.id)return;
+      if(objs.some(k=>tick[k]>0))active=n.accepted=t.c.id;
+    }
     let any=false, lost=false; touched.add(id);
     t.o.forEach(o=>{
       const v=tick[o.id]||0; if(!v||od(s,o)||!objs.includes(o.id))return;
       if(o.ex&&!out){lost=true;return}
       n.p[o.id]=Math.min(o.n,(s.p[o.id]||0)+v); any=true;
     });
-    if(td(n,t)){got.push(id);return}
+    if(td(n,t)){got.push(id);if(cd(n,t.c))setContract(n,t.c,'open');return}
     if(t.once){if(any)notes.push(`${t.name}：未在单局内完成，进度已重置`);clean(n,t)}
     else if(t.fr&&!out){if(any||t.o.some(o=>s.p[o.id]))notes.push(`${t.name}：撤离失败，进度已重置`);clean(n,t)}
     else if(any)notes.push(`${t.name}：部分完成，剩余目标已重新规划`);
     if(lost&&!t.once&&!t.fr)notes.push(`${t.name}：部分目标需成功撤离，本局未计入`);
   });
-  if(!out)[STAGE(actionId(s)),contracts].flatMap(st=>st.chains).forEach(c=>{const t=cur(n,c);if(t&&t.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){clean(n,t);notes.push(`${t.name}：撤离失败，进度已重置`)}});
+  if(!out){
+    const affected=[...STAGE(actionId(s)).chains];
+    if(active)affected.push(CHAIN[active]);
+    for(const c of affected){
+      const t=cur(n,c);
+      if(t?.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){
+        clean(n,t);
+        notes.push(`${t.name}：撤离失败，进度已重置`);
+      }
+    }
+  }
   return {s:n,notes,got};
 }
 
@@ -1114,7 +1150,7 @@ function encode(s){
     const i=doneCount(s,ch); if(i)c[ch.id]=i;
     const t=ch.tasks[i]; if(t)t.o.forEach(x=>{if(s.p[x.id])o[x.id]=s.p[x.id]});
   }));
-  const d={v:SEASON.id,s:s.stage,action:actionId(s),c,o,w:s.want,a:s.avoid,k:s.cap,r:s.rate,d:s.due};
+  const d={v:SEASON.id,s:s.stage,action:actionId(s),accepted:s.accepted,locked:s.locked,c,o,w:s.want,a:s.avoid,k:s.cap,r:s.rate,d:s.due};
   const b=new TextEncoder().encode(JSON.stringify(d));
   return 'S'+SEASON.id+'-'+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
@@ -1128,6 +1164,10 @@ function decode(text){
   for(const k in d.c||{})if(CHAIN[k])setRing(s,CHAIN[k],int(d.c[k],0,CHAIN[k].tasks.length));
   for(const k in d.o||{})if(OBJ[k]&&cur(s,OBJ[k].task.c)===OBJ[k].task){const v=int(d.o[k],0,OBJ[k].n);if(v)s.p[k]=v}
   for(const k in d.w||{})if(CHAIN[k]&&['must','ok','no'].includes(d.w[k]))s.want[k]=d.w[k];
+  for(const c of sidesOf(contracts)){
+    if(Array.isArray(d.locked)&&d.locked.includes(c.id))setContract(s,c,'locked');
+    else if(d.accepted===c.id)setContract(s,c,'accepted');
+  }
   s.avoid=(Array.isArray(d.a)?d.a:[]).filter(a=>Object.hasOwn(AVOID,a));
   s.cap=int(d.k,2,9);
   for(const k in d.r||{})if(KINDS[k]&&KINDS[k].rate)s.rate[k]=int(d.r[k],1,999);
@@ -1174,66 +1214,120 @@ function recognize(text,mode){
 }
 
 // 行动阶段按解锁顺序推进，契约可以跨阶段。先求各阶段短路线，再沿整条路线匹配契约。
-// 每条候选保留契约状态与实际分配的目标，最终任务之前才补排放不下的对局。
+// 单独补局可插入两份契约之间，所有必要契约必须排在最终任务之前。
 const toItem=x=>({id:x.t.id,objs:x.use.map(j=>x.t.o[j].id)});
 const itemGoals=item=>item.objs.map(id=>OBJ[id]);
 const routeMaps=g=>MAPS.filter(m=>g.items.every(i=>itemGoals(i).every(o=>!o.m||o.m.includes(m))));
-function attachContracts(s,base,cs,cache,first,limit){
-  const ms=cs.map(c=>{
-    if(!cache.has(c))cache.set(c,machine(s,c));
-    return cache.get(c);
-  });
-  // 每条线每局最多前进一步。已有更短解时，跳过无法追平的组合。
-  if(ms.some(mc=>mc.lb(mc.start)>base.length+limit))return null;
-  let layer=[{ids:ms.map(m=>m.start),moves:[],cost:0}];
-  const done=x=>x.ids.every((id,k)=>ms[k].nodes[id].end);
-  for(let i=0;i<base.length;i++){
-    if(layer.some(done)&&i>1)break;
-    const {g,maps,fixed}=base[i], next=new Map();
-    const store=x=>{
-      const key=x.ids.join(),old=next.get(key);
-      if(!old||x.cost<old.cost)next.set(key,x);
-    };
-    for(const x of layer){
-      store(x);
-      for(const m of (first&&i===0?[first]:maps)){
-        const xs=[];
-        ms.forEach((mc,k)=>{
-          const y=mc.step(x.ids[k],m);
-          if(y&&fits(fixed,y,s.cap))xs.push({...y,k});
-        });
-        if(!xs.length)continue;
-        const options=groups(xs,s.cap);
-        if(xs.length>1)options.push(...xs.map(x=>[x]));
-        for(const set of options){
-          const ids=x.ids.slice();
-          set.forEach(y=>ids[y.k]=y.to);
-          const map=g.m===ANY&&!set.some(y=>y.local)?ANY:m;
-          const cost=x.cost+(map!==g.m ? .15 : 0)+.05*fixed.length*set.length+
-            1.2*Math.max(0,[...fixed,...set].filter(y=>y.t.once).length-1);
-          store({ids,cost,moves:x.moves.concat({i,m:map,items:set.map(toItem)})});
-        }
+// 对固定的主支线路线做动态规划。每次只推进一份契约，完成后再选下一份。
+// 每个位置比较留空、合排和提前补完当前契约。相同剩余状态共享后续解。
+function contractPlan(s,base,first,keep){
+  const left=sidesOf(contracts).filter(c=>!cd(s,c));
+  const must=left.filter(c=>wantOf(s,c)==='must'), opt=left.filter(c=>wantOf(s,c)==='ok');
+  const have=stars(s,contracts), reach=have+[...must,...opt].reduce((n,c)=>n+c.star,0);
+  const short=reach<contracts.need;
+  const sets=have>=contracts.need?[[]]:keep?[must.concat(opt.filter(c=>keep.includes(c.id)))]:
+    short?[[...must,...opt]]:subsets(contracts.need-have,must,opt);
+  const machines=new Map(), memo=new Map();
+  const empty={extra:0,cost:0};
+  const better=(a,b)=>a&&(!b||a.extra<b.extra||a.extra===b.extra&&a.cost<b.cost);
+  const keyOf=cs=>cs.map(c=>c.id).sort().join(',');
+  function choose(i,cs,forced){
+    if(!cs.length)return empty;
+    const key=[i,keyOf(cs),forced].join('/');
+    if(memo.has(key))return memo.get(key);
+    let best=null;
+    for(const c of cs){
+      if(cs.some(x=>x.id===s.accepted)&&c.id!==s.accepted)continue;
+      if(!machines.has(c)){
+        const mc=machine(s,c), t=c.tasks[0];
+        // 各目标地图互斥时，剩余局数可直接相加，避免逐万枚举累计收益。
+        mc.disjoint=c.tasks.length===1&&!t.once&&MAPS.every(m=>t.o.filter(o=>!o.m||o.m.includes(m)).length<=1);
+        machines.set(c,mc);
+      }
+      const mc=machines.get(c);
+      const r=solve(i,mc,mc.start,cs.filter(x=>x!==c),forced);
+      if(better(r,best))best=r;
+    }
+    memo.set(key,best);
+    return best;
+  }
+  function solve(i,mc,id,rest,forced){
+    if(mc.nodes[id].end)return choose(i,rest,forced);
+    const key=[i,mc.c.id,id,keyOf(rest),forced].join('/');
+    if(memo.has(key))return memo.get(key);
+    const slot=base[i];
+    let best=null;
+    if(slot){
+      const {g,maps,fixed}=slot;
+      for(const m of forced?[forced]:maps){
+        const y=mc.step(id,m);
+        if(!y||!fits(fixed,y,s.cap))continue;
+        const next=solve(i+1,mc,y.to,rest,null);
+        if(!next)continue;
+        const map=g.m===ANY&&!y.local&&!forced?ANY:m;
+        const cost=next.cost+.18+(map!==g.m ? .15 : 0)+.05*fixed.length+
+          (y.t.once&&fixed.some(x=>x.t.once)?1.2:0)+.001*i;
+        const r={extra:next.extra,cost,i,m:map,y,next};
+        if(better(r,best))best=r;
+      }
+      const skip=solve(i+1,mc,id,rest,null);
+      if(better(skip,best))best=skip;
+    }
+    // 单独进图也可以放在两份契约之间，给下一份留下更多可合排的局。
+    if(mc.disjoint&&!forced){
+      const n=mc.nodes[id].r.reduce((a,b)=>a+b,0);
+      if(!best||n<=best.extra){
+        const next=choose(i,rest,null);
+        const r={extra:n+next.extra,cost:next.cost+n*.001*(base.length-i),i,mc,id,next};
+        if(better(r,best))best=r;
+      }
+    }else if(!best||best.extra>0){
+      const maps=forced?[forced]:[ANY,...MAPS];
+      const seen=new Set();
+      for(const m of maps){
+        const y=mc.step(id,m);
+        if(!y||seen.has(y.to))continue;
+        seen.add(y.to);
+        if(best&&!mc.disjoint&&1+mc.lb(y.to)>best.extra+base.length-i)continue;
+        const next=solve(i,mc,y.to,rest,null);
+        if(!next)continue;
+        const r={extra:1+next.extra,cost:next.cost+.001*(base.length-i),i,m,y,next,solo:true};
+        if(better(r,best))best=r;
       }
     }
-    const rank=x=>x.ids.reduce((n,id,k)=>n+ms[k].nodes[id].r.reduce((a,b)=>a+b,0),0)+x.cost*.01;
-    layer=[...next.values()].sort((a,b)=>rank(a)-rank(b)).slice(0,10);
+    memo.set(key,best);
+    return best;
   }
   let best=null;
-  for(const x of layer){
-    const extra=[];
-    if(!done(x)){
-      const cap=best?best.extra.length:limit;
-      if(x.ids.some((id,k)=>ms[k].lb(id)>cap))continue;
-      const remaining=ms.map((mc,k)=>({...mc,start:x.ids[k]}));
-      const maxSteps=x.ids.reduce((n,id,k)=>n+ms[k].nodes[id].r.reduce((a,b)=>a+b,0),0);
-      const r=search(remaining,s.cap,24,base.length?null:first,Math.min(cap,maxSteps));
-      if(!r)continue;
-      for(let y=r;y.from;y=y.from)extra.unshift({m:y.m,items:y.set.map(toItem),pre:[],after:[]});
-    }
-    if(!best||extra.length<best.extra.length||extra.length===best.extra.length&&x.cost<best.cost)best={...x,extra};
-    if(!extra.length)break;
+  for(const cs of sets){
+    const penalty=effort(s,cs)+cs.filter(c=>c.tasks.some(t=>t.fr)).length*.8-
+      cs.filter(c=>c.tasks.some(t=>t.o.some(o=>s.p[o.id]))).length;
+    if(best?.extra===0&&penalty>=best.cost)continue;
+    const path=choose(0,cs,first);
+    if(!path)continue;
+    const r={path,extra:path.extra,cost:path.cost+penalty};
+    if(better(r,best))best=r;
   }
-  return best;
+  const collector=cur(s,mainOf(contracts)), now=collector?[collector.id]:[];
+  if(!best)return {list:null,chosen:[],short,reach,now};
+  const list=[],chosen=[];
+  function append(i,m,y,solo){
+    if(!chosen.includes(y.t.c.id))chosen.push(y.t.c.id);
+    list.push({i,m,solo,items:[toItem(y)],pre:[],after:[]});
+  }
+  for(let step=best.path;step.next;step=step.next){
+    const {mc,i}=step;
+    if(!mc){append(i,step.m,step.y,step.solo);continue}
+    let id=step.id;
+    for(const m of [ANY,...MAPS]){
+      let y;
+      while((y=mc.step(id,m))){
+        append(i,m,y,true);
+        id=y.to;
+      }
+    }
+  }
+  return {list,chosen,short,reach,now,extra:best.extra};
 }
 
 // 只缓存行动路线。更改契约偏好、计数或本局勾选时不必重新搜索所有阶段。
@@ -1261,30 +1355,21 @@ function campaign(s,first){
     g,maps:[...new Set([g.m,...routeMaps(g)])],
     fixed:g.items.map(i=>({t:TASK[i.id],areas:itemGoals(i).map(o=>o.a).filter(Boolean)}))
   }));
-  const left=sidesOf(contracts).filter(c=>!cd(s,c));
-  const must=left.filter(c=>wantOf(s,c)==='must'), opt=left.filter(c=>wantOf(s,c)==='ok');
-  const have=stars(s,contracts), reach=have+[...must,...opt].reduce((n,c)=>n+c.star,0);
-  const short=reach<contracts.need;
-  const sets=have>=contracts.need?[[]]:short?[[...must,...opt]]:subsets(contracts.need-have,must,opt);
-  const cache=new Map();
-  let best;
-  for(const cs of sets){
-    const r=attachContracts(s,base,cs,cache,first,best?.extra.length??Infinity);
-    if(!r)continue;
-    const score=r.cost+effort(s,cs)+.18*r.moves.length+cs.filter(c=>c.tasks.some(t=>t.fr)).length*.8-cs.filter(c=>c.tasks.some(t=>t.o.some(o=>s.p[o.id]))).length;
-    if(!best||r.extra.length<best.extra.length||r.extra.length===best.extra.length&&score<best.score)best={...r,cs,score};
+  const contract=contractPlan(s,base,first);
+  if(!contract.list)return null;
+  const before=new Map();
+  for(const move of contract.list){
+    const g=slots[move.i];
+    if(move.solo){
+      if(!before.has(g))before.set(g,[]);
+      before.get(g).push(move);
+    }else{
+      g.m=move.m;
+      g.items.push(...move.items);
+    }
   }
-  if(!best)return null;
-  for(const move of best.moves){
-    const g=base[move.i].g;
-    g.m=move.m;
-    g.items.push(...move.items);
-  }
-  const tail=parts.at(-1).list;
-  const gate=SEASON.beforeFinal?tail.findIndex(g=>g.items.some(i=>TASK[i.id]===final)):-1;
-  tail.splice(gate<0?tail.length:gate,0,...best.extra);
-  const collector=cur(s,mainOf(contracts));
-  const contract={short,reach,chosen:best.cs.map(c=>c.id),list:[...best.moves,...best.extra],now:collector?[collector.id]:[]};
+  for(const p of parts)p.list=p.list.flatMap(g=>[...(before.get(g)||[]),g]);
+  parts.at(-1).list.push(...(before.get(undefined)||[]));
   // 同一累计目标跨局时，后续预览只显示当局增量，最后一局按剩余量截断。
   const progress={...s.p};
   for(const part of parts)for(const g of part.list){
@@ -1297,10 +1382,10 @@ function campaign(s,first){
     }
   }
   const total=parts.reduce((n,p)=>n+p.list.length,0);
-  const blocked=needsContracts({...s,stage:stage.id})&&!best.extra.length;
+  const blocked=needsContracts({...s,stage:stage.id})&&!contract.extra;
   const result={...current,chosen:current.chosen.concat(contract.chosen),now:current.now.concat(contract.now),
-    contract,parts,total,merged:best.moves.length,extra:best.extra.length,blocked,
-    incomplete:short||parts.some(p=>p.short)};
+    contract,parts,total,merged:contract.list.length-contract.extra,extra:contract.extra,blocked,
+    incomplete:contract.short||parts.some(p=>p.short)};
   if(first&&result.list[0]?.m!==first)return null;
   return result;
 }
@@ -1509,20 +1594,28 @@ const contractTip=c=>{
   const t=c.tasks[0];
   return t.once?'单局完成':t.fr?'撤离失败重置':'可跨局累计';
 };
-const routeState=(c,p)=>cd(A.s,c)?'已完成':p.chosen.includes(c.id)?'已规划':wantOf(A.s,c)==='no'?'已跳过':'备选';
+function contractStatus(c){
+  if(cd(A.s,c))return '<span class="used">已完成</span>';
+  const status=A.s.accepted===c.id?'accepted':A.s.locked?.includes(c.id)?'locked':'open';
+  return `<select class="contract-status" data-contract="${c.id}" data-f="status${c.id}" data-status="${status}" aria-label="${c.name}接取状态">
+    ${[['open','可接取'],['accepted','已接取'],['locked','未开放']].map(([v,label])=>`<option value="${v}" ${status===v?'selected':''}>${label}</option>`).join('')}
+  </select>`;
+}
+const routeState=(c,p)=>cd(A.s,c)?'已完成':A.s.accepted===c.id?'已接取':A.s.locked?.includes(c.id)?'未开放':p.chosen.includes(c.id)?'已规划':wantOf(A.s,c)==='no'?'已跳过':'备选';
 function choice(c){
   const w=wantOf(A.s,c);
   if(cd(A.s,c))return '<span class="used">已完成</span>';
+  if(A.s.accepted===c.id||A.s.locked?.includes(c.id))return '';
   return `<div class="seg" role="group" aria-label="${c.name} 的规划意向">${[['must','必做'],['ok',hits(A.s,c).length?'可选':'自动'],['no','跳过']].map(([k,t])=>
     `<button data-want="${k}" data-c="${c.id}" aria-pressed="${w===k}" data-f="w${c.id}${k}">${t}</button>`).join('')}</div>`;
 }
 function rosterRow(c,active){
   const s=A.s,n=doneCount(s,c), t=c.tasks[n], name=c.main?'赛季主线':c.name;
-  const sub=c.s.pick?contractTip(c):c.main?`共 ${c.tasks.length} 环`:routeState(c,P);
+  const sub=c.s.pick?(t&&P.chosen.includes(c.id)?'第 '+(P.chosen.indexOf(c.id)+1)+' 份，':'')+contractTip(c):c.main?`共 ${c.tasks.length} 环`:routeState(c,P);
   return `<div class="entry" data-active="${active}" data-id="${c.id}">
     <button data-inspect="${c.id}" data-f="inspect${c.id}" aria-pressed="${active}"><b>${chainTag(c)}${name} ${!c.main&&!c.s.pick?`<small class="gold">${c.star}★</small>`:''}</b>
       <span class="${t?'soft':'used'}">${sub}</span></button>
-    ${c.s.pick?`<span class="${P.chosen.includes(c.id)||!t?'used':'soft'}">${routeState(c,P)}</span>`:
+    ${c.s.pick?contractStatus(c):
       `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节">${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1}　${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
   </div>`;
 }
@@ -1534,8 +1627,8 @@ function detail(c){
     ${!c.main&&t?`<div class="intent"><span class="used">${routeState(c,P)}</span>${choice(c)}</div>`:''}
     ${contract?'':`<div class="rings" role="group" aria-label="${c.name}">${c.tasks.map((x,i)=>`<button data-ring="${i}" data-c="${c.id}" data-f="r${c.id}${i}" class="${i<n?'did':''}" aria-pressed="${i===n}" aria-label="第 ${i+1} 环，${x.name}" title="${x.name}">${i+1}</button>`).join('')}<button class="fin" data-ring="${c.tasks.length}" data-c="${c.id}" data-f="r${c.id}x" aria-pressed="${!t}">已完成</button></div>`}
     ${t?`<div class="now">${mapTag(t)}${limit(t)}${needs(t)}</div>
-      ${t.o.map(o=>t.once?stillRow(o):fixRow(o)).join('')}`:'<p class="used">已完成</p>'}
-    ${contract||t?.once?`<button class="quick" data-c="${c.id}" data-ring="${t?n+1:0}" data-f="complete${c.id}">${t?(contract?'完成此契约':'完成当前环节'):'恢复为未完成'}</button>`:''}
+      ${t.o.map(o=>t.once||A.s.locked?.includes(c.id)?stillRow(o):fixRow(o)).join('')}`:'<p class="used">已完成</p>'}
+    ${!A.s.locked?.includes(c.id)&&(contract||t?.once)?`<button class="quick" data-c="${c.id}" data-ring="${t?n+1:0}" data-f="complete${c.id}">${t?(contract?'完成此契约':'完成当前环节'):'恢复为未完成'}</button>`:''}
   </section>`;
 }
 function collector(st){
@@ -1545,8 +1638,8 @@ function collector(st){
 }
 function viewProg(){
   const st=STAGE(A.s.stage), visible=st.chains.filter(c=>(!st.pick||!c.main)&&(!hideDone||!cd(A.s,c)));
-  const current=visible.find(c=>c.id===focusChain)||visible.find(c=>P.chosen.includes(c.id))||visible[0];
-  const hint=st.pick?'任选 '+st.need+' 项，可与主支线同局推进。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'主线可与契约并行，最终任务前需完成委托与契约。';
+  const current=visible.find(c=>c.id===focusChain)||visible.find(c=>c.id===A.s.accepted)||visible.find(c=>P.chosen.includes(c.id))||visible[0];
+  const hint=st.pick?'完成 '+st.need+' 份。一次只接一份，可与主支线同局推进。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'主线可与契约并行，最终任务前需完成委托与契约。';
   if(current)focusChain=current.id;
   return `${overview(st)}
     <div class="stages" style="--count:${STAGES.length}" role="group" aria-label="规划范围">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${SEASON.scenes[x.id-1]||1})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.pick?'收集者委托':x.name}</span></button>`).join('')}</div>
@@ -1578,9 +1671,9 @@ function viewSide(){
     <div class="side">
       <section><div class="route"><b>${st.label}</b> 已有 ${have}${unit} ＋ 规划 ${sum}${unit} / 需要 ${st.need}${unit}
         <div class="forecast"><i style="width:${Math.min(100,have/st.need*100)}%"></i><i style="width:${Math.min(100,sum/st.need*100)}%"></i></div>
-        ${p.short?`<p class="warn">还差 ${st.need-p.reach}${unit}，请恢复跳过的任务。</p>`:''}
+        ${p.short?`<p class="warn">还差 ${st.need-p.reach}${unit}，请${st.pick?'核对开放状态和意向':'恢复跳过的任务'}。</p>`:''}
       </div>
-      ${st.pick?'<p class="small soft">按游戏内开放情况设置。已接取的契约选“必做”，未开放的选“跳过”，开放后再改回“自动”。</p>':''}
+      ${st.pick?'<p class="small soft">未开放的契约不排局。切换已接取契约会保留原契约进度。</p>':''}
       <ul class="pick">${sides.map(c=>pickRow(c,p)).join('')}</ul></section>
       <aside><section class="preferences"><h2>自动跳过</h2><p class="small">适用所有阶段，单条设置优先。</p>
         <div class="checks">${Object.entries(AVOID).map(([k,a])=>`<label><input type="checkbox" data-avoid="${k}" data-f="a${k}" ${s.avoid.includes(k)?'checked':''}>${a.name}</label>`).join('')}</div>
@@ -1594,7 +1687,7 @@ function pickRow(c,p){
   const state=routeState(c,p), skipped=state==='已跳过', why=skipped&&!A.s.want[c.id]?hits(A.s,c).map(k=>AVOID[k].name).join('、'):'';
   return `<li class="${skipped?'no':''}"><div><h3>${chainTag(c)}${c.name} ${c.s.pick?'':`<span class="gold">${c.star}★</span>`}</h3>
     <p class="soft small"><span class="${p.chosen.includes(c.id)?'used':''}">${state}</span>　${why||(c.s.pick?contractTip(c)+'，':'')+kinds(c)}</p></div>
-    ${cd(A.s,c)?'':choice(c)}</li>`;
+    ${cd(A.s,c)?'':c.s.pick?`<div class="contract-controls">${contractStatus(c)}${choice(c)}</div>`:choice(c)}</li>`;
 }
 
 // 每次只操作排局器交给本局的目标。局外环节未完成时，后续目标只能预览。
@@ -1669,6 +1762,7 @@ function taskBlock(item){
   const visible=goals.filter(o=>!hideMarked||!marked(o));
   return `<section class="mission" data-kind="${kind}">
     <header><span class="type">${t.c.code?`支线 ${t.c.code}`:kind}</span><h3>${t.name}</h3>${limit(t)}
+      ${t.c.s.pick?(A.s.accepted===t.c.id?'<span class="used small">已接取</span>':`<button data-accept="${t.c.id}">标记已接取</button>`):''}
       ${ready?`<button data-fill="${item.id}" data-f="fill${item.id}">${all?'取消勾选':'本局达标'}</button>`:''}</header>
     ${ready?(visible.map(tickRow).join('')||'<p class="used">本局计划已达标</p>'):`<p class="gold small">先完成局外任务「${cur(A.s,t.c).name}」才可推进</p>${goals.map(stillRow).join('')}`}
   </section>`;
@@ -1685,6 +1779,10 @@ function queue(){
   if(!q.length)return '<p class="soft">本阶段暂无后续对局。</p>';
   return q.map((g,i)=>{
     const number=i+(route.blocked?1:2), key='run'+number, pre=g.pre.map(id=>TASK[id].name);
+    for(const item of g.items){
+      const c=TASK[item.id].c;
+      if(c.s.pick&&A.s.accepted!==c.id&&!route.list.slice(0,number-1).some(prev=>prev.items.some(x=>TASK[x.id].c===c)))pre.push('接取「'+c.name+'」');
+    }
     if(SEASON.beforeFinal&&!stageDone(A.s,contracts)&&g.items.some(x=>TASK[x.id]===mainOf(actions.at(-1)).tasks.at(-1)))pre.unshift('完成委托与契约');
     return `<details class="future" data-d="${key}" ${openSet.has(key)?'open':''}>
       <summary><span class="num">${String(number).padStart(2,'0')}</span><b>${g.m}</b><span class="preview-names">${g.items.map(x=>taskTitle(TASK[x.id])).join('、')}</span></summary>
@@ -1702,6 +1800,7 @@ function doneCard(){
 function viewPlan(){
   const g=activeRun(), p=route, tools=g?prep(g):[];
   const done=finishedStage(p);
+  const order=p.contract.chosen.map(id=>CHAIN[id]);
   const urgent=p.blocked||g?.items.some(i=>!unlocked(i));
   return `<div class="plan">
     <div class="stack">
@@ -1715,6 +1814,8 @@ function viewPlan(){
     </div>
     <aside class="stack">
       ${urgent?'':offCard()}
+      ${order.length?`<section class="contract-order"><div class="head"><h2>契约顺序</h2><button data-statuspage>调整契约</button></div>
+        ${order.map((c,i)=>`<p><span class="${i?'soft':'used'}">${i?'第 '+(i+1)+' 份':A.s.accepted===c.id?'已接取':'先接取'}</span>${c.name}</p>`).join('')}</section>`:''}
       <section class="upcoming"><div class="head"><h2>后续行动</h2><button data-tab="side">调整意向</button></div>${queue()}</section>
       <details class="brief" data-d="box" ${openSet.has('box')?'open':''}><summary>安全箱进度与目标日期</summary>${boxCard()}</details>
     </aside>
@@ -1774,11 +1875,12 @@ function dock(){
 // ---------- 进图规划 ----------
 function shortCard(st,p=P){
   if(!p.short||stageDone(A.s,st))return '';
-  return `<div class="alert"><p>${stLabel(st)}需要${worth(st,st.need)}，当前可选支线合计${worth(st,p.reach)}，无法达成解锁条件。</p>${addBack(st)}</div>`;
+  return `<div class="alert"><p>${stLabel(st)}需要${worth(st,st.need)}，当前可选${st.pick?'契约':'支线'}合计${worth(st,p.reach)}，无法达成解锁条件。</p>${addBack(st)}</div>`;
 }
 function addBack(st){
   const no=sidesOf(st).filter(c=>!cd(A.s,c)&&wantOf(A.s,c)==='no');
-  return no.map(c=>`<button data-want="ok" data-c="${c.id}">恢复 ${chainTag(c)}${c.name}，${worth(st,c.star).trim()}</button>`).join('');
+  const locked=no.filter(c=>A.s.locked?.includes(c.id));
+  return (locked.length?`<button data-statuspage="locked">核对未开放契约</button>`:'')+no.filter(c=>!locked.includes(c)).map(c=>`<button data-want="ok" data-c="${c.id}">恢复 ${chainTag(c)}${c.name}，${worth(st,c.star).trim()}</button>`).join('');
 }
 const big=o=>o.n>10||o.k==='money'||o.k==='heal';
 function stepper(kind,o,shown,base,max){
@@ -1855,6 +1957,7 @@ function setFix(id,v){
   const o=OBJ[id], c=o.task.c; snap();
   v=Math.max(0,Math.min(o.n,Math.round(v)||0)); if(v)A.s.p[id]=v;else delete A.s.p[id];
   if(!td(A.s,o.task))c.tasks.slice(o.task.i+1).forEach(t=>clean(A.s,t));
+  if(cd(A.s,c))setContract(A.s,c,'open');
   if(A.tab!=='plan')touch();
   A.msg=null;
 }
@@ -1881,6 +1984,8 @@ document.addEventListener('click',e=>{
   if(b.id==='impok')return doImport();
   if(has('filter'))hideDone=!hideDone;
   else if(has('inspect')){focusChain=d.inspect}
+  else if(has('statuspage')){selectTrack(A.s,contracts.id);focusChain=d.statuspage==='locked'?A.s.locked[0]:A.s.accepted||route.contract.chosen[0];hideDone=false;goTab('prog')}
+  else if(has('accept')){snap();setContract(A.s,CHAIN[d.accept],'accepted');A.msg=null}
   else if(has('collector')){if(mainProgress(A.s,contracts)[0]===+d.collector)return;setFix(mainOf(contracts).tasks[0].o[0].id,+d.collector)}
   else if(has('auto')){snap();sidesOf(STAGE(+d.auto)).forEach(c=>delete A.s.want[c.id]);touch()}
   else if(has('tab'))goTab(d.tab);
@@ -1917,7 +2022,14 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target, d=t.dataset, has=k=>k in d;
-  if(has('switchmap')){if(!changeMap(t.value)){t.value=route.list[0].m;return}}
+  if(has('contract')){
+    snap();
+    setContract(A.s,CHAIN[d.contract],t.value);
+    focusChain=d.contract;
+    A.msg=null;
+    touch();
+  }
+  else if(has('switchmap')){if(!changeMap(t.value)){t.value=route.list[0].m;return}}
   else if(has('jump')){snap();focusChain=d.jump;setRing(A.s,CHAIN[d.jump],+t.value);touch();A.msg=null}
   else if(has('tick'))setTick(d.tick,t.checked?1:0);
   else if(has('fix'))setFix(d.fix,t.checked?1:0);
