@@ -65,11 +65,34 @@ footer p{max-width:78ch}
 .task+.task{border-top:1px solid var(--line);margin-top:12px}
 .task header{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
 .once{color:var(--warn);font-size:14px}
-.row{display:flex;gap:12px;align-items:center;min-height:44px;padding:6px 0;cursor:pointer}
-.row>span:first-of-type{flex:1}
-div.row{cursor:default}
-.row.on{color:var(--green)}
-.row.was{color:var(--soft)}
+/* 任务目标：左侧动作图标，中间要求，右侧操作 */
+.goal{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:8px 0;min-height:74px}
+label.goal{cursor:pointer}
+.goal input[type=checkbox]{width:26px;height:26px;margin-right:9px}
+.tile{width:58px;height:58px;background:var(--raise);display:grid;place-content:center;justify-items:center;gap:3px;font-size:13px;line-height:1.2;color:var(--soft);align-self:start;border-bottom:3px solid var(--line)}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.tile svg{color:var(--ink)}
+.goal.on .tile{background:#0f6b4b;border-color:var(--green);color:var(--ink)}
+.goal-main{display:grid;gap:5px;justify-items:start}
+.goal-h{font-weight:700;line-height:1.45}
+.goal.on .goal-h{color:var(--green)}
+.goal.on .goal-h span{color:inherit}
+.now{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-bottom:2px}
+.item{color:var(--soft);line-height:1.45}
+.tags{display:flex;flex-wrap:wrap;gap:5px 6px;align-items:center;font-size:14px;line-height:1.4}
+.pre{color:var(--soft);margin-right:2px}
+.tag{border:1px solid var(--line);padding:1px 8px;background:var(--ground)}
+.tag.money{border-color:#7a6430;color:var(--gold)}
+.goal-ok{color:var(--green);font-size:14px;padding-right:4px}
+/* 物资格：底色和底边用游戏内的品质色 */
+.slots{--q:#8a9ba0;display:flex;flex-wrap:wrap;gap:4px;margin-block:2px}
+.slots.purple,.tile.purple{--q:#9a6bff}.slots.gold,.tile.gold{--q:#e9b43c}.slots.blue,.tile.blue{--q:#4a9bf5}
+.slot{width:80px;height:72px;display:grid;place-content:center;justify-items:center;gap:6px;font-size:14px;line-height:1.2;color:var(--ink);text-align:center;
+  background:linear-gradient(to top,color-mix(in srgb,var(--q) 42%,#10191c),color-mix(in srgb,var(--q) 9%,#10191c));border:1px solid color-mix(in srgb,var(--q) 45%,#10191c);border-bottom:3px solid var(--q)}
+.slot svg{width:28px;height:28px;color:color-mix(in srgb,var(--q) 55%,#fff)}
+.tile.purple,.tile.gold,.tile.blue{background:color-mix(in srgb,var(--q) 24%,#10191c);border-color:var(--q);color:var(--ink)}
+.diff{display:flex;gap:6px}
+.diff span{border:1px solid rgb(234 241 240/.45);padding:0 10px;font-size:14px}
 .step{display:flex;align-items:center;flex:none}
 .step button{width:44px;padding:0;font-size:20px;line-height:1}
 .step output{min-width:58px;text-align:center}
@@ -164,6 +187,11 @@ legend{padding:0;float:left;width:100%}
   nav button:first-child{border-left:0} nav button:last-child{border-right:0}
 }
 @media(max-width:620px){
+  .goal{grid-template-columns:50px minmax(0,1fr) auto;gap:4px 12px}
+  .tile{width:50px;height:54px}
+  .goal>.step{grid-column:2/-1;justify-self:start}
+  .slot{width:72px;height:68px}
+  .goal input[type=checkbox]{margin-right:2px}
   .chains{grid-template-columns:minmax(0,1fr)}
   .band,.body,.off{padding-inline:18px}
   .bar h1{font-size:18px}

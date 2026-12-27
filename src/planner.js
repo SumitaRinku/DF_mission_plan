@@ -190,12 +190,12 @@ function settle(s,g,tick,out){
       n.p[o.id]=Math.min(o.n,(s.p[o.id]||0)+v); any=true;
     });
     if(td(n,t)){got.push(id);return}
-    if(t.once){if(any)notes.push(`${t.name}没在一局里做完，进度清零`);clean(n,t)}
-    else if(t.fr&&!out){if(any||t.o.some(o=>s.p[o.id]))notes.push(`${t.name}撤离失败，进度清零`);clean(n,t)}
-    else if(any)notes.push(`${t.name}还差一部分，剩下的排进后面`);
-    if(lost&&!t.once&&!t.fr)notes.push(`${t.name}有目标要撤离才算，这局没计入`);
+    if(t.once){if(any)notes.push(`${t.name}：未在单局内完成，进度已重置`);clean(n,t)}
+    else if(t.fr&&!out){if(any||t.o.some(o=>s.p[o.id]))notes.push(`${t.name}：撤离失败，进度已重置`);clean(n,t)}
+    else if(any)notes.push(`${t.name}：部分完成，剩余目标已重新规划`);
+    if(lost&&!t.once&&!t.fr)notes.push(`${t.name}：部分目标需成功撤离，本局未计入`);
   });
-  if(!out)STAGE(s.stage).chains.forEach(c=>{const t=cur(n,c);if(t&&t.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){clean(n,t);notes.push(`${t.name}撤离失败，进度清零`)}});
+  if(!out)STAGE(s.stage).chains.forEach(c=>{const t=cur(n,c);if(t&&t.fr&&!touched.has(t.id)&&t.o.some(o=>n.p[o.id])){clean(n,t);notes.push(`${t.name}：撤离失败，进度已重置`)}});
   return {s:n,notes,got};
 }
 
