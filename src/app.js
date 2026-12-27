@@ -6,6 +6,36 @@ try{
   const x=JSON.parse(localStorage.getItem(KEY));
   if(x&&x.s&&x.s.p){A=Object.assign(fresh(),x);A.s=Object.assign(newState(),x.s);A.look=null}
 }catch(e){}
+const GKEY=`df-s${SEASON.id}-guide-v1`;
+let guided=false;try{guided=localStorage.getItem(GKEY)==='1'}catch(e){}
+const LEAD={
+  prog:'<b>第 1 步 · 告诉我你做到哪了。</b>对照游戏里的赛季任务界面，在每条任务线选当前所处的环节，前面的环节会自动算作完成。刚开赛季什么都不用改。',
+  side:'<b>第 2 步 · 选要做的支线。</b>默认“自动”，系统会挑局数最少的组合来凑够星数。想一定做选“必做”，不想做选“跳过”。不确定就保持默认。',
+  plan:'<b>第 3 步 · 照清单进图。</b>下面是你这一局要做的所有目标。打完回来点“撤离成功/失败”，进度会自动结算，并安排下一局。'};
+const GUIDE_STEPS=[['记录进度','在“任务进度”里选出每条任务线你当前做到哪一环。新赛季可以直接跳过。'],
+  ['选择支线','在“支线意向”里决定要做哪些支线，不确定就保持“自动”。'],
+  ['照着进图','在“进图规划”里看本局要去哪张图、做哪些目标。打完一局点撤离结果，系统会安排下一局。']];
+function guideCard(){
+  return `<div class="wrap"><section class="welcome"><div class="wh"><h2>第一次来？30 秒看懂这个页面</h2></div>
+  <p class="wlead">这是《三角洲行动》S${SEASON.id}「${SEASON.name}」赛季任务的<b>规划工具</b>：帮你用最少的局数拿到 <b>3×3 安全箱</b>。它不会读取游戏数据，你只需要照着游戏内的任务手动勾选。</p>
+  <ol class="wsteps">${GUIDE_STEPS.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol>
+  <div class="wact"><button class="go" data-guide="hide">明白了，开始使用</button><button data-open="guide">查看名词解释</button></div></section></div>`;
+}
+function guideBody(){
+  const t=SEASON.id, gl=[
+    ['3×3 安全箱','赛季任务的奖励，需要按顺序完成四个行动阶段才能解锁。权限只在当前赛季有效，到期后恢复普通容量。'],
+    ['行动阶段','赛季任务分四个阶段，完成上一阶段才开放下一阶段。前三阶段各需完成该阶段“主线”，并凑够一定的“星数”。'],
+    ['主线','每个阶段一条，按环节从头做到尾，必须全部完成。'],
+    ['支线与星数（★）','每阶段有若干条支线，整条做完才获得对应星数。凑够目标星数即可，不必全做。前三阶段分别要 6★、12★、14★。'],
+    ['收集者委托','最终任务前要先完成 2 次收集者委托（上交收集品）。本工具记录你完成了几次。'],
+    ['命运契约','最终任务前要先完成其中 2 个契约，共有 7 个可选。一次最多接取一个，中途放弃后该契约进度清零，所以接了就尽量做完。'],
+    ['局','从进图到撤离的一次完整战局。有些目标必须“单局完成”，阵亡或撤离失败会清零本局未完成的进度。赛季任务只在机密、绝密行动里计进度，普通行动不计。'],
+    ['必做 / 自动 / 跳过','在“支线意向”里使用。“自动”由系统决定，“必做”一定安排，“跳过”不安排。'],
+    ['进度码与分享','进度只保存在当前浏览器里。换设备时，用顶部“分享”复制进度码，在新设备上点“导入”粘贴。']];
+  return `<ol class="wsteps">${GUIDE_STEPS.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol>
+  <h3>名词解释</h3><dl class="gloss">${gl.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+  <p class="small soft">任务要求和开放时间以游戏内为准。如果发现和游戏不一致，请以游戏为准，并手动修改本页进度。</p>`;
+}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(A));saveOk=true}catch(e){saveOk=false}};
 const snap=()=>{const {hist,...r}=A;A.hist=hist.concat(JSON.stringify(r)).slice(-30)};
 const touch=()=>{A.tick={};A.map=null};
@@ -34,7 +64,8 @@ function draw(){
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===A.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const msg=(A.msg||[]).concat(saveOk?[]:['无法保存本地进度。关闭页面前，请在“分享”中复制进度码。']);
   $('msg').innerHTML=msg.length?`<div class="note"><div class="wrap"><ul>${msg.map(m=>`<li>${m}</li>`).join('')}</ul>${A.hist.length?'<button data-undo data-f="undo">撤销</button>':''}<button data-ok data-f="ok">关闭</button></div></div>`:'';
-  $('view').innerHTML={plan:viewPlan,prog:viewProg,side:viewSide}[A.tab]();
+  $('welcome').innerHTML=guided?'':guideCard();
+  $('view').innerHTML=`<p class="lead">${LEAD[A.tab]}</p>`+{plan:viewPlan,prog:viewProg,side:viewSide}[A.tab]();
   placeDetail();
   $('next').innerHTML=dock();
   if(key){const el=document.querySelector(`[data-f="${CSS.escape(key)}"]`);if(el)el.focus({preventScroll:true})}
@@ -154,6 +185,8 @@ function goTab(t){if(t!==A.tab)A.msg=null;A.tab=t;if(t==='plan')A.ready=true;scr
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return; const d=b.dataset, has=k=>k in d;
   if(d.open==='atlas')return openAtlas();
+  if(d.open==='guide'){$('guidebody').innerHTML=guideBody();return $('dlg-guide').showModal()}
+  if(has('guide')){guided=true;try{localStorage.setItem(GKEY,'1')}catch(e){}return draw()}
   if(has('open'))return d.open==='import'?openImport(''):openShare();
   if(has('close'))return b.closest('dialog').close();
   if(has('copy'))return copy(b);
