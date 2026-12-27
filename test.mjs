@@ -136,19 +136,33 @@ if(X.SEASON.id===12){
 for(const t of Object.values(TASK)){const r=recognize(t.name,'doing');assert(r,t.name);assert.equal(r.rings[t.c.id],t.i,t.name)}
 // 每种收集品要求都应有符合最低品质和更高品质的带图示例
 const catalogue=JSON.parse(fs.readFileSync(new URL('./src/items.json',import.meta.url),'utf8'));
+const catalogueCode=fs.readFileSync(new URL('./src/catalogue.js',import.meta.url),'utf8');
+const {taskItems,qualities}=vm.runInThisContext(`(ITEMS=>{${catalogueCode};return {taskItems,qualities}})`)(catalogue);
 const grades=['蓝色','紫色','金色','红色'];
+const keys=new Set();
+for(const [id,name,c,q,note] of catalogue){
+  assert(/^\d+$/.test(id)&&name&&c&&qualities.includes(q));
+  assert(!/[<>"]/.test([name,c,note].join('')));
+  const key=[id,name,c,q].join('/');
+  assert(!keys.has(key),key);
+  keys.add(key);
+  if(id==='15110400014'&&note?.includes('原图缺失'))continue;
+  const img=fs.readFileSync(new URL('./src/items/'+id+'.webp',import.meta.url));
+  assert.equal(img.toString('ascii',8,12),'WEBP');
+}
 for(const o of Object.values(OBJ).filter(o=>o.q)){
   assert(o.slots?.length&&grades.includes(o.q),o.id);
-  for(const [,name] of o.slots)for(const q of grades.slice(grades.indexOf(o.q))){
-    assert(Object.keys(catalogue[name][q]).length,name+q);
+  for(const [,name] of o.slots){
+    const allowed=grades.slice(grades.indexOf(o.q));
+    const rows=taskItems(name,o.q);
+    same(rows,catalogue.filter(([,,c,q,note])=>!note&&c===name&&allowed.includes(q)));
+    for(const q of allowed)assert(rows.some(r=>r[3]===q),name+q);
   }
 }
-for(const group of Object.values(catalogue))for(const row of Object.values(group)){
-  for(const id of Object.values(row)){
-    const img=fs.readFileSync(new URL('./src/items/'+id+'.webp',import.meta.url));
-    assert.equal(img.toString('ascii',8,12),'WEBP');
-  }
-}
+assert(taskItems('电子物品','紫色').some(r=>r[1]==='间谍笔'));
+assert(taskItems('资料情报','金色').some(r=>r[1]==='雷斯的乐谱本'));
+assert(!taskItems('资料情报','紫色').some(r=>r[1]==='袖珍录像带'));
+assert.equal(taskItems('电子物品','未知').length,0);
 // 逐局执行跨阶段路线，检查并行契约、冲突、前置和预计总数。
 if(X.SEASON.id===12){
   for(const must of [[],['5F','5A'],['5D','5C'],['5E','5G']]){

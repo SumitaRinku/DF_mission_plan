@@ -91,6 +91,7 @@ function viewSide(){
         <div class="forecast"><i style="width:${Math.min(100,have/st.need*100)}%"></i><i style="width:${Math.min(100,sum/st.need*100)}%"></i></div>
         ${p.short?`<p class="warn">还差 ${st.need-p.reach}${unit}，请恢复跳过的任务。</p>`:''}
       </div>
+      ${st.pick?'<p class="small soft">按游戏内开放情况设置。已接取的契约选“必做”，未开放的选“跳过”，开放后再改回“自动”。</p>':''}
       <ul class="pick">${sides.map(c=>pickRow(c,p)).join('')}</ul></section>
       <aside><section class="preferences"><h2>自动跳过</h2><p class="small">适用所有阶段，单条设置优先。</p>
         <div class="checks">${Object.entries(AVOID).map(([k,a])=>`<label><input type="checkbox" data-avoid="${k}" data-f="a${k}" ${s.avoid.includes(k)?'checked':''}>${a.name}</label>`).join('')}</div>

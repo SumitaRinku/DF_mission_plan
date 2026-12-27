@@ -71,7 +71,7 @@ const limit=t=>t.once?'<span class="once">需单局完成</span>':t.fr?'<span cl
 const needs=t=>[['干员',t.op],['装备',t.gear]].filter(x=>x[1]).map(([k,v])=>`<span class="tags"><span class="pre">${k}</span><span class="tag">${v}</span></span>`).join('');
 const QCLASS={紫色:'purple',金色:'gold',蓝色:'blue'};
 const slots=o=>o.slots?`<span class="slots ${QCLASS[o.q]||''}">${o.slots.map(([i,n])=>{
-  const attrs=o.q&&ITEMS[n]?` role="button" tabindex="0" data-category="${n}" data-quality="${o.q}" aria-label="查看${o.q}及以上${n}示例" aria-controls="preview" aria-expanded="false"`:'';
+  const attrs=o.q&&taskItems(n,o.q).length?` role="button" tabindex="0" data-category="${n}" data-quality="${o.q}" aria-label="查看${o.q}及以上${n}示例" aria-controls="preview" aria-expanded="false"`:'';
   return `<span class="slot"${attrs}>${icon(i)}<span>${n}</span></span>`;
 }).join('')}</span>`:'';
 function goalBody(o,ctx){
@@ -151,6 +151,7 @@ function goTab(t){if(t!==A.tab)A.msg=null;A.tab=t;if(t==='plan')A.ready=true;scr
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return; const d=b.dataset, has=k=>k in d;
+  if(d.open==='atlas')return openAtlas();
   if(has('open'))return d.open==='import'?openImport(''):openShare();
   if(has('close'))return b.closest('dialog').close();
   if(has('copy'))return copy(b);

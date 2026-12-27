@@ -18,7 +18,7 @@
       <button data-tab="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H4v16h16V5h-5M9 3h6v4H9zM8 14l3 3 5-6"/></svg>任务进度</button>
       <button data-tab="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16m0-8h7l5-5M14 7h4v4M14 16l4 4m0-4v4h-4"/></svg>支线意向</button>
     </nav>
-    <div class="acts"><button data-open="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导入</button><button data-open="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l7-5m-7 7 7 5M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>分享</button></div>
+    <div class="acts"><button data-open="atlas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>图鉴</button><button data-open="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导入</button><button data-open="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l7-5m-7 7 7 5M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>分享</button></div>
   </div>
 </header>
 <div id="msg" role="status"></div>
@@ -29,6 +29,17 @@
   <p>任务数据整理自 <a href="{{source}}" target="_blank" rel="noopener noreferrer">赛季任务资料</a>，更新于 {{updated}}，以游戏内信息为准。进度仅保存在当前浏览器。干员和场景美术来自<a href="https://df.qq.com/main.shtml" target="_blank" rel="noopener noreferrer">《三角洲行动》官网</a>，版权归原权利人所有。本站为玩家自制工具，与腾讯无关联。</p>
 </footer>
 
+<dialog id="dlg-atlas" aria-labelledby="h-atlas">
+  <div class="head"><h2 id="h-atlas">收集品图鉴</h2><button data-close aria-label="关闭图鉴">关闭</button></div>
+  <div class="filters">
+    <input type="search" placeholder="搜索物品名称" aria-label="物品名称">
+    <select aria-label="物品类别"><option value="">全部类别</option></select>
+    <select aria-label="物品品质"><option value="">全部品质</option></select>
+  </div>
+  <output aria-live="polite"></output>
+  <div class="samples"></div>
+  <p class="small soft">资料参考<a href="https://orzice.com/v/scp_book" target="_blank" rel="noopener noreferrer">三角洲小涛查</a>。标有问号的物品暂不列入任务推荐。</p>
+</dialog>
 <dialog id="dlg-import" aria-labelledby="h-imp">
   <h2 id="h-imp">导入进度</h2>
   <p>支持进度码、分享链接及游戏任务页文字。任务页截图可通过微信、QQ 或系统截图工具的“提取文字”功能转换。</p>

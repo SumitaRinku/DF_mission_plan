@@ -9,13 +9,13 @@ const art=fs.readdirSync(new URL('./src/art/',import.meta.url)).filter(f=>f.ends
   return '--'+f.slice(0,-5)+':url(data:image/webp;base64,'+bytes.toString('base64')+');';
 }).join('');
 const items=JSON.parse(read('items.json'));
-for(const group of Object.values(items))for(const row of Object.values(group)){
-  for(const [name,id] of Object.entries(row)){
-    const bytes=fs.readFileSync(new URL('./src/items/'+id+'.webp',import.meta.url));
-    row[name]='data:image/webp;base64,'+bytes.toString('base64');
-  }
+const images={};
+for(const [id,,,,note] of items){
+  if(images[id]||note?.includes('原图缺失'))continue;
+  const bytes=fs.readFileSync(new URL('./src/items/'+id+'.webp',import.meta.url));
+  images[id]='data:image/webp;base64,'+bytes.toString('base64');
 }
-const js='(()=>{"use strict";\n'+'const ITEMS='+JSON.stringify(items)+';\n'+core+'\n'+['icons.js','preview.js','progress.js','run.js','app.js'].map(read).join('\n')+'\n})();';
+const js='(()=>{"use strict";\n'+'const ITEM_IMAGES='+JSON.stringify(images)+';const ITEMS='+JSON.stringify(items)+';\n'+core+'\n'+['icons.js','catalogue.js','preview.js','progress.js','run.js','app.js'].map(read).join('\n')+'\n})();';
 new Script(js); // 检查多个模块合并后的语法和命名冲突
 if(js.includes('</script'))throw new Error('脚本里不能出现 </script');
 const html=read('index.html').replace(/{{(\w+)}}/g,(_,k)=>season[k]).replace('/*STYLE*/',()=>(':root{'+art+'}'+read('style.css')).replace('/*FONT*/',()=>font)).replace('/*SCRIPT*/',()=>js);

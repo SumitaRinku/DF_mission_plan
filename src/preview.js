@@ -1,7 +1,42 @@
-const closePreview=(()=>{
+const {closePreview,openAtlas}=(()=>{
+const atlas=document.getElementById('dlg-atlas');
+const [search,type,grade]=atlas.querySelectorAll('.filters>*');
+for(const c of new Set(ITEMS.map(row=>row[2])))type.add(new Option(c,c));
+for(const q of qualities)grade.add(new Option(q,q));
+function gallery(items,full=false){
+  const rows=qualities.map(q=>{
+    const group=items.filter(row=>row[3]===q);
+    if(!group.length)return '';
+    const buttons=group.map(row=>{
+      const [id,name,c,,note]=row;
+      const label=[name,c,q,note].filter(Boolean).join('，');
+      const image=ITEM_IMAGES[id]?`<img alt="" ${full?'loading="lazy"':''} src="${ITEM_IMAGES[id]}">`:'<span class="missing">缺图</span>';
+      return `<button type="button" data-item="${name}" aria-label="${label}" ${note?'class="pending"':''}>${image}</button>`;
+    }).join('');
+    return `<section data-grade="${q}"><h4>${q}</h4><div>${buttons}</div></section>`;
+  });
+  return (full?rows.reverse():rows).join('');
+}
+function filterAtlas(){
+  const term=search.value.trim().toLowerCase();
+  const items=ITEMS.filter(([,name,c,q])=>(!type.value||type.value===c)&&(!grade.value||grade.value===q)&&name.toLowerCase().includes(term));
+  atlas.querySelector('output').textContent=items.length?'悬停或点按图标查看物品信息':'没有符合条件的物品';
+  const grid=atlas.querySelector('.samples');
+  const pending=items.filter(row=>row[4]);
+  grid.innerHTML=gallery(items.filter(row=>!row[4]),true)
+    +(pending.length?'<h3>待核实</h3>'+gallery(pending,true):'');
+  grid.scrollTop=0;
+}
+atlas.addEventListener('input',filterAtlas);
+function openAtlas(){
+  closePreview();
+  filterAtlas();
+  atlas.showModal();
+}
+
 // 仅在查看时渲染对应类别。浮层独立于任务列表，不参与结算和存档。
 const preview=document.getElementById('preview');
-const qualities=['蓝色','紫色','金色','红色'];
+
 let anchor=null, pinned=false, leaveTimer;
 function closePreview(){
   clearTimeout(leaveTimer);
@@ -29,12 +64,7 @@ function showPreview(el,lock=false){
     anchor=el;
     el.setAttribute('aria-expanded','true');
     const {category,quality}=el.dataset;
-    const rows=qualities.slice(qualities.indexOf(quality)).map(q=>{
-      const items=ITEMS[category][q];
-      if(!items)return '';
-      return `<section data-grade="${q}"><h4>${q}</h4><div>${Object.entries(items).map(([name,src])=>
-        `<button type="button" data-item="${name}" aria-label="${q}${name}"><img alt="" src="${src}"></button>`).join('')}</div></section>`;
-    }).join('');
+    const rows=gallery(taskItems(category,quality));
     preview.innerHTML=`<header><b>${category}</b><span>${quality}及以上</span><output></output><button aria-label="关闭物品预览">×</button></header>
       <div class="samples">${rows}</div>`;
     preview.hidden=false;
@@ -49,11 +79,15 @@ function delayClose(){
 function identify(e){
   const button=e.target.closest('[data-item]');
   if(!button)return;
-  preview.querySelector('output').textContent=button.dataset.item;
-  preview.querySelector('.selected')?.classList.remove('selected');
+  const panel=e.currentTarget;
+  panel.querySelector('output').textContent=panel===atlas?button.getAttribute('aria-label'):button.dataset.item;
+  panel.querySelector('.selected')?.classList.remove('selected');
   button.classList.add('selected');
 }
-for(const event of ['pointerover','focusin','click'])preview.addEventListener(event,identify);
+for(const event of ['pointerover','focusin','click']){
+  preview.addEventListener(event,identify);
+  atlas.addEventListener(event,identify);
+}
 const categoryAt=e=>e.target.closest('[data-category]');
 document.addEventListener('pointerover',e=>{
   if(e.pointerType!=='mouse')return;
@@ -89,5 +123,5 @@ document.addEventListener('keydown',e=>{
 addEventListener('resize',placePreview);
 addEventListener('scroll',()=>{if(pinned||anchor?.matches(':hover')||preview.matches(':hover'))placePreview();else closePreview()});
 
-return closePreview;
+return {closePreview,openAtlas};
 })();
