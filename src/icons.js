@@ -11,6 +11,18 @@ const ICON={
   护甲:'<path d="M7 3v4L4 9v11h16V9l-3-2V3h-3a2 2 0 0 1-4 0z"/><path d="M4 14h16M12 9v11"/>',
   头盔:'<path d="M3 15a9 9 0 0 1 18 0v2h-6l-2-3H3z"/><path d="M5 17v3h5"/>',
   容器:'<path d="M3 9h18v11H3zM5 9l2-5h10l2 5"/><path d="M10 9v4h4V9"/>',
+  // 容器
+  弹药箱:'<path d="M3 9h18v10H3zM3 12.5h18M6 9V6h12v3"/><path d="M9 12.5V15h6v-2.5M7 22v-3M17 22v-3"/>',
+  大武器箱:'<path d="M1.5 9h21v9h-21zM1.5 12h21"/><path d="M5 9v9M19 9v9M9.5 12v2.5h5V12"/>',
+  手提箱:'<rect x="3" y="8" width="18" height="12"/><path d="M9 8V4.5h6V8M3 13h18M12 11.5v3"/>',
+  小保险箱:'<rect x="4" y="6" width="16" height="13"/><circle cx="10.5" cy="12.5" r="3"/><path d="M10.5 9.5v3l2 1.5M16.5 10v5M6 19v2M18 19v2"/>',
+  保险箱:'<rect x="4" y="2" width="16" height="19"/><rect x="6.5" y="4.5" width="11" height="14"/><circle cx="12" cy="11.5" r="3"/><path d="M12 7v1.5M12 14.5V16M7.5 11.5H9M15 11.5h1.5M6 21v1.5M18 21v1.5"/>',
+  航空储物箱:'<path d="M6 3h12l3 5v13H3V8z"/><path d="M3 8h18M8 12h8v5H8zM12 3v5"/>',
+  登山包:'<path d="M6 10a6 6 0 0 1 12 0v11H6z"/><path d="M9.5 4.5V2.5h5v2M9 14h6v7M9 21v-7M6 12H3.5v7H6M18 12h2.5v7H18M9 9.5h6"/>',
+  旅行包:'<path d="M2.5 11q0-2 2-2h15q2 0 2 2v9h-19z"/><path d="M8 9V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M7 9v11M17 9v11"/>',
+  水泥搅拌车:'<path d="M2 17V9h5l2 3.5V17z"/><path d="M10 14.5L12 6l7-2.5 3 8-9 4.5zM15 5l3.5 8.5"/><circle cx="6" cy="18.5" r="2"/><circle cx="17" cy="18.5" r="2"/><path d="M8 18.5h7M19 18.5h3"/>',
+  垃圾箱:'<path d="M5 8h14l-1.5 13h-11zM3 8h18M9 8V4.5h6V8"/><path d="M9.5 11.5l.5 6M14.5 11.5l-.5 6"/>',
+  储物柜:'<rect x="4" y="2" width="16" height="19"/><path d="M12 2v19M6.5 6h3M6.5 8.5h3M14.5 6h3M14.5 8.5h3M10 12.5v2M14 12.5v2M6 21v1.5M18 21v1.5"/>',
   // 动作
   获取:'<path d="M4 14v6h16v-6"/><path d="M12 16V4M7.5 8.5L12 4l4.5 4.5"/>',
   回溯:'<path d="M3 12h2M7 8v8M10.5 4v16M14 7v10M17.5 10v4M21 12h0"/>',

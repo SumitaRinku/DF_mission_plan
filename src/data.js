@@ -18,6 +18,9 @@
 const DAM='零号大坝', BOW='长弓溪谷', AZ='AZ3', SPACE='航天基地', BKS='巴克什', TIDE='潮汐监狱', ANY='任意地图';
 const MAPS=[DAM,AZ,BKS,SPACE,BOW,TIDE];
 const MAPINFO={[DAM]:['机密','永夜'],[AZ]:['机密','超临界'],[BKS]:['机密','绝密'],[SPACE]:['机密','绝密'],[BOW]:['机密'],[TIDE]:['绝密'],[ANY]:['机密','绝密']};
+// 官方地图工具的直达参数和默认打开的难度
+const MAPTOOL={[DAM]:['daba','常规'],[BOW]:['cgxg','常规'],[SPACE]:['htjd','机密'],[BKS]:['bks','机密'],[TIDE]:['cxjy','绝密'],[AZ]:['az3','常规']};
+const mapUrl=m=>`https://df.qq.com/cp/a20240729directory/?map=${MAPTOOL[m][0]}`;
 // rate: 平均每局可推进的数量，用于估算局数
 const KINDS={
   go:{name:'前往地点'}, ex:{name:'成功撤离'}, act:{name:'局内行动',rate:2}, bench:{name:'标杆行动',rate:1},
@@ -43,7 +46,7 @@ const cats=(q,c)=>({q,h:(q?q+'及以上':'任意品质')+'收集品'+(c.length>1
 const take=(k,n,q,c,x)=>mk({k,n,ex:1,v:'带出',...cats(q,c)},x);
 const hand=(n,q,c)=>mk({k:'give',n,v:'上交',...cats(q,c)});
 const give=name=>mk({k:'give',v:'上交',h:name});
-const box=(n,...c)=>mk({k:'box',n,v:'搜索',h:'首次开启'+(c.length>1?'任一容器':''),slots:c.map(y=>['容器',y])});
+const box=(n,...c)=>mk({k:'box',n,v:'搜索',h:'首次开启'+(c.length>1?'任一容器':''),slots:c.map(y=>[y,y])});
 const act=(n,h,x)=>mk({k:'act',n,v:'行动',h:h||'任意局内行动'},x);
 const bench=(n,m,x)=>mk({k:'bench',n,v:'标杆',h:'任意标杆行动',m},x);
 const money=(n,x)=>mk({k:'money',n,ex:1,v:'收益',h:'累计带出收益',unit:'万'},x);

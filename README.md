@@ -16,6 +16,7 @@
 | `src/icons.js` | 动作与物资图标 |
 | `src/planner.js` | 排局、结算、进度码、文字识别 |
 | `src/app.js` `src/style.css` `src/index.html` | 界面 |
+| `tools/scenes.mjs` | 地图场景剪影，生成 `src/scenes.js` |
 | `tools/font.py` | 抽取标题字体，页面出现新字后要重跑 |
 
 ```
@@ -25,3 +26,5 @@ node test.mjs
 ```
 
 任务数据整理自 [kkrb.net](https://www.kkrb.net/?viewpage=view%2Fdepartment%2Fmg%2Fmission_guidance_gti_s12)（2026-12-27）。标题字体是 Noto Sans SC 的子集，使用 SIL OFL 1.1 许可。
+
+地图场景和图标均为原创绘制，不含游戏内素材。地图点位通过链接跳转到[官方地图工具](https://df.qq.com/cp/a20240729directory/)查看。

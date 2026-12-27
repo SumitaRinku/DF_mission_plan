@@ -81,10 +81,14 @@ function prep(g){
   return L;
 }
 const onMap=(t,m)=>t.o.filter(o=>!o.m||o.m.includes(m));
+function toolLink(m){
+  if(!MAPTOOL[m])return '';
+  return `<a class="maptool" href="${mapUrl(m)}" target="_blank" rel="noopener noreferrer"><b>查看${m}地图</b><span>官方地图工具，含容器点位与撤离点${MAPTOOL[m][1]==='常规'?'。默认显示常规难度，请自行切换':''}</span></a>`;
+}
 function runCard(g){
   const L=prep(g), alts=g.m===ANY?[]:altMaps(A.s,A.s.stage,P.chosen);
-  return `<section class="run"><div class="band"><canvas data-map="${g.m}" aria-hidden="true"></canvas><h2>下一局</h2><p class="big">${g.m}</p><p class="diff">${MAPINFO[g.m].map(x=>`<span>${x}</span>`).join('')}</p></div>
-  <div class="body">${L.length?`<ul class="prep">${L.map(([a,b])=>`<li><b>${a}</b> ${txt(b)}</li>`).join('')}</ul>`:''}
+  return `<section class="run"><div class="band"><canvas data-map="${g.m}" aria-hidden="true"></canvas>${SCENE[g.m]?`<svg class="scene" viewBox="0 0 560 220" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${SCENE[g.m]}</svg>`:''}<h2>下一局</h2><p class="big">${g.m}</p><p class="diff">${MAPINFO[g.m].map(x=>`<span>${x}</span>`).join('')}</p></div>
+  <div class="body">${toolLink(g.m)}${L.length?`<ul class="prep">${L.map(([a,b])=>`<li><b>${a}</b> ${txt(b)}</li>`).join('')}</ul>`:''}
   ${g.items.map(({id})=>{const t=TASK[id];return `<div class="task"><header><h3>${t.name}</h3>${limit(t)}</header>${onMap(t,g.m).map(tickRow).join('')}</div>`}).join('')}
   <div class="end"><button data-all data-f="all">全选</button><button class="go" data-end="1" data-f="end1">撤离成功</button><button data-end="0" data-f="end0">撤离失败</button></div>
   <p class="soft small" style="margin-top:10px">勾选本局已计入进度的目标，并提交撤离结果，后续规划将自动更新。</p>
@@ -147,7 +151,7 @@ function queue(){
   if(!q.length)return '<p class="soft" style="margin-top:12px">本阶段无后续行动。</p>';
   return `<ol class="queue">${q.map((g,i)=>{
     const b=prep(g).filter(x=>x[0]==='购买'||x[0]==='干员').map(x=>x[1].replace('，研发部门军需处','')), pre=g.pre.map(id=>TASK[id].name);
-    return `<li><span class="soft num">${i+2}</span><b>${g.m}</b><div><p>${g.items.map(x=>TASK[x.id].name).join('、')}</p>${pre.length?`<p class="soft small">进图前完成：${pre.join('、')}</p>`:''}${b.length?`<p class="soft small">准备：${b.join('；')}</p>`:''}</div></li>`}).join('')}</ol>`;
+    return `<li><span class="soft num">${i+2}</span>${MAPTOOL[g.m]?`<a href="${mapUrl(g.m)}" target="_blank" rel="noopener noreferrer" title="在官方地图工具中查看${g.m}">${g.m}</a>`:`<b>${g.m}</b>`}<div><p>${g.items.map(x=>TASK[x.id].name).join('、')}</p>${pre.length?`<p class="soft small">进图前完成：${pre.join('、')}</p>`:''}${b.length?`<p class="soft small">准备：${b.join('；')}</p>`:''}</div></li>`}).join('')}</ol>`;
 }
 function logCard(){
   if(!A.log.length)return '';
