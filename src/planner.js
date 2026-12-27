@@ -71,7 +71,7 @@ function machine(s,c){
   }
   function lb(id){
     const n=nodes[id]; if(n.end)return 0; if(n.lb>=0)return n.lb;
-    let b=99;
+    let b=Infinity;
     for(const m of MAPS.concat(ANY)){const x=step(n,m);if(x)b=Math.min(b,1+lb(x.to))}
     return n.lb=b;
   }
@@ -160,7 +160,7 @@ const effort=(s,cs)=>cs.reduce((n,c)=>n+c.tasks.filter(t=>!td(s,t)).reduce((k,t)
 // first: 指定下一局的图
 // 返回 {list, chosen, short, reach, now}
 //   list  [{m, items:[{id,objs}], pre:[局外任务]}]   now 现在就能做的局外任务
-function plan(s,stageId,first,keep){
+function plan(s,stageId,first,keep,minimize=false){
   const st=STAGE(stageId), main=mainOf(st), left=sidesOf(st).filter(c=>!cd(s,c));
   const must=left.filter(c=>wantOf(s,c)==='must'), opt=left.filter(c=>wantOf(s,c)==='ok');
   const have=stars(s,st), sum=a=>a.reduce((n,c)=>n+c.star,0);
@@ -172,10 +172,12 @@ function plan(s,stageId,first,keep){
   sets=sets.map(x=>{const a=mainLeft.concat(x);return {a,l:lbs(a),t:a.reduce((n,c)=>n+M(c).lb(M(c).start),0),e:effort(s,x)}}).sort((x,y)=>x.l+x.e-y.l-y.e||x.t-y.t);
   let best=null;
   const run=(x,w,lim)=>{const r=search(x.a.map(M),s.cap,w,first,lim);if(!r)return null;let n=0;for(let y=r;y.from;y=y.from)n++;return {r,n,x}};
-  const score=a=>a.n+a.r.soft+a.x.e, better=(a,b)=>!b||score(a)<score(b)-1e-9;
+  const score=a=>a.n+a.r.soft+a.x.e;
+  const better=(a,b)=>!b||(minimize&&a.n!==b.n?a.n<b.n:score(a)<score(b)-1e-9);
   for(const x of sets.slice(0,40)){
-    if(best&&x.l+x.e>=score(best))continue;
-    const r=run(x,10,99); if(r&&better(r,best))best=r;
+    if(best&&(minimize?x.l>best.n:x.l+x.e>=score(best)))continue;
+    const r=run(x,10,minimize&&best?best.n:Math.max(99,x.t));
+    if(r&&better(r,best))best=r;
   }
   if(!best)return {list:null,chosen:[],short,reach,now:[]};
   if(best.n){const r=run(best.x,90,best.n);if(r&&better(r,best))best=r}
@@ -198,10 +200,11 @@ function altMaps(s,stageId,chosen){
 // tick: {目标id: 本局推进数}   out: 是否撤离成功
 function settle(s,g,tick,out){
   const n=JSON.parse(JSON.stringify(s)), notes=[], got=[], touched=new Set();
-  g.items.forEach(({id})=>{
-    const t=TASK[id]; let any=false, lost=false; touched.add(id);
+  g.items.forEach(({id,objs})=>{
+    const t=TASK[id]; if(t!==cur(s,t.c))return;
+    let any=false, lost=false; touched.add(id);
     t.o.forEach(o=>{
-      const v=tick[o.id]||0; if(!v||od(s,o))return;
+      const v=tick[o.id]||0; if(!v||od(s,o)||!objs.includes(o.id))return;
       if(o.ex&&!out){lost=true;return}
       n.p[o.id]=Math.min(o.n,(s.p[o.id]||0)+v); any=true;
     });

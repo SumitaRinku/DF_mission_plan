@@ -56,7 +56,7 @@ function collector(st){
 function viewProg(){
   const st=STAGE(A.s.stage), visible=st.chains.filter(c=>(!st.pick||!c.main)&&(!hideDone||!cd(A.s,c)));
   const current=visible.find(c=>c.id===focusChain)||visible.find(c=>P.chosen.includes(c.id))||visible[0];
-  const hint=st.pick?'任选 '+st.need+' 项，委托和契约可独立记录。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'本阶段只做主线，最终任务前请核对委托与契约。';
+  const hint=st.pick?'任选 '+st.need+' 项，可与主支线同局推进。':st.need?'选当前环节即可补齐前序。支线整条完成才计星。':'主线可与契约并行，最终任务前需完成委托与契约。';
   if(current)focusChain=current.id;
   return `${overview(st)}
     <div class="stages" style="--count:${STAGES.length}" role="group" aria-label="规划范围">${STAGES.map(x=>`<button style="--map:var(--p7-m1-${SEASON.scenes[x.id-1]||1})" data-stage="${x.id}" data-f="st${x.id}" aria-pressed="${x.id===st.id}"><b>${x.label}</b><span class="small">${x.pick?'委托 '+mainProgress(A.s,x).join('/')+' · 契约 '+stars(A.s,x)+'/'+x.need:x.name}</span></button>`).join('')}</div>
@@ -80,7 +80,7 @@ function viewSide(){
   const s=A.s, avail=STAGES.filter(st=>st.need&&(st.pick||st.id>=actionId(s)));
   const st=avail.find(x=>x.id===A.look)||avail.find(x=>x.id===s.stage)||avail[0];
   if(!st)return '<p>当前没有可选支线。</p>';
-  const p=st.id===s.stage?P:plan(s,st.id), sides=sidesOf(st), have=stars(s,st);
+  const p=st.pick?route.contract:route.parts.find(x=>x.st===st), sides=sidesOf(st), have=stars(s,st);
   const planned=sides.filter(c=>p.chosen.includes(c.id));
   const sum=planned.reduce((a,c)=>a+c.star,0), unit=st.pick?'项':'★';
   return `<div class="section-title"><h2>支线意向</h2><p class="soft small">默认自动凑够${st.pick?'契约数量':'星级'}，只需调整想做或想跳过的任务。</p></div>

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {core as src} from './season.mjs';
-const names='SEASON,selectTrack,actionId,mainProgress,needsContracts,contracts,STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf,wantOf,doneCount,clash';
+const names='campaign,itemGoals,SEASON,selectTrack,actionId,mainProgress,needsContracts,contracts,STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf,wantOf,doneCount,clash';
 const X=vm.runInThisContext(`(()=>{${src}\nreturn {${names}}})()`);
 const {STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf}=X;
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
@@ -144,5 +144,62 @@ for(const group of Object.values(catalogue))for(const row of Object.values(group
     const img=fs.readFileSync(new URL('./src/items/'+id+'.webp',import.meta.url));
     assert.equal(img.toString('ascii',8,12),'WEBP');
   }
+}
+// 逐局执行跨阶段路线，检查并行契约、冲突、前置和预计总数。
+if(X.SEASON.id===12){
+  for(const must of [[],['5F','5A'],['5D','5C'],['5E','5G']]){
+    let s=newState(),runs=0,merged=0;
+    s.want=Object.fromEntries(must.map(id=>[id,'must']));
+    const start=X.campaign(s);
+    const separate=STAGES.reduce((n,st)=>n+plan(s,st.id).list.length,0);
+    assert(start.total<=separate);
+    assert(start.merged>0);
+    assert(must.every(id=>start.contract.chosen.includes(id)));
+    for(let j=0;j<140;j++){
+      const p=X.campaign(s);
+      if(p.now.length){
+        for(const id of p.now)for(const o of TASK[id].o)s.p[o.id]=o.n;
+        continue;
+      }
+      if(stageDone(s,p.st)&&p.st!==STAGES.at(-2)){s.stage++;continue}
+      if(!p.list.length)break;
+      assert(!p.blocked);
+      const g=p.list[0], tick={};
+      const tasks=g.items.map(i=>TASK[i.id]);
+      if(tasks.some(t=>t.c.s.pick)&&tasks.some(t=>!t.c.s.pick))merged++;
+      if(tasks.includes(mainOf(STAGES.at(-2)).tasks.at(-1)))assert(stageDone(s,X.contracts));
+      for(const item of g.items){
+        const t=TASK[item.id];
+        assert.equal(cur(s,t.c),t);
+        assert(tasks.every(other=>other===t||!X.clash({t},{t:other})));
+        assert(new Set(X.itemGoals(item).map(o=>o.g).filter(Boolean)).size<=1);
+        for(const o of X.itemGoals(item)){
+          assert(!o.m||o.m.includes(g.m));
+          assert.equal(g.amounts[o.id],Math.min(o.n-(s.p[o.id]||0),t.once?o.n:KINDS[o.k].rate||1));
+          tick[o.id]=g.amounts[o.id];
+        }
+      }
+      s=settle(s,g,tick,true).s;runs++;
+    }
+    assert(stageDone(s,X.contracts)&&stageDone(s,STAGES.at(-2)));
+    assert.equal(runs,start.total);assert(merged>0);
+    console.log('契约合排',must.join('+')||'默认','独立估算',separate,'合排',runs,'并行',merged);
+  }
+  const s=newState();
+  s.want={'5A':'no','5E':'must'};
+  X.selectTrack(s,X.contracts.id);
+  const p=X.campaign(s);
+  assert.equal(p.st.id,1);
+  assert(!p.contract.chosen.includes('5A'));
+  const g=p.list.find(g=>g.items.some(i=>i.id==='5E1'));
+  assert(g);
+  const bad=settle(s,g,{'5E1.0':1,'5E1.1':1},true);
+  assert(!bad.s.p['5E1.1']);
+  const forced=X.campaign(s,p.list[0].m);
+  assert.equal(forced.list[0].m,p.list[0].m);
+  s.stage=4;setRing(s,CHAIN['4M'],5);
+  setRing(s,CHAIN['5B'],1);setRing(s,CHAIN['5G'],1);
+  assert(X.campaign(s).blocked);
+  s.p['5M1.0']=2;assert(!X.campaign(s).blocked);
 }
 console.log('全部通过');

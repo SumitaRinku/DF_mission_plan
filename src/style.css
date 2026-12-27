@@ -421,3 +421,96 @@ html{scroll-padding-block:110px 90px}
  .contract .intent{padding-inline:6px}
  .contract .intent .seg button{padding-inline:8px}
 }
+
+/* 进图行动清单 */
+.plan{gap:20px}
+.plan .stack{gap:12px;grid-template-columns:minmax(0,1fr)}
+.plan .band{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:20px 22px;background:linear-gradient(90deg,#07191eeb,transparent 80%),linear-gradient(0deg,#0610189c,transparent),var(--map) center/cover}
+.run-label{font-size:14px;font-weight:bold;color:var(--green)}
+.band .big{font-size:clamp(34px,4vw,52px);margin-block:7px}
+.diff{align-items:center;flex-wrap:wrap}
+.diff b{font-size:13px;margin-left:4px}
+.map-actions,.switch{display:flex;align-items:center;gap:8px}
+.map-actions{flex-direction:column;align-items:stretch}
+.map-actions a,.switch{background:#091319dc;border:1px solid #8fa8ae88;padding:5px 10px;text-decoration:none;font-size:14px;text-align:center}
+.switch select{background:var(--panel);border:none;padding:5px;color:var(--ink);font:inherit;cursor:pointer}
+.areas,.kit,.mission,.brief,.outside,.upcoming{background:var(--panel);border:1px solid #2c3c43;padding:14px 18px}
+.areas,.kit{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;font-size:14px;padding-block:10px}
+.areas b{color:var(--green)}
+.kit b{color:var(--gold)}
+.mission{padding-block:0 6px}
+.mission header{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-height:48px;padding:7px 0;border-bottom:1px solid var(--line)}
+.mission .type{margin:0}
+.mission[data-kind=支线] .type{background:#38566c;color:#ddf4ff}
+.mission[data-kind=契约]{border-color:#665536}
+.mission[data-kind=契约] .type{background:var(--gold)}
+.mission button[data-fill],.brief button{font-size:13px;min-height:32px;padding:4px 10px;margin-left:auto}
+.mission .goal+.goal,.outside section{border-top:1px solid #304147}
+.mission .goal,.outside .goal{min-height:60px;grid-template-columns:46px minmax(0,1fr) auto;gap:5px 12px}
+.mission .tile,.outside .tile{width:46px;height:48px;font-size:12px;gap:1px}
+.mission .tile svg,.outside .tile svg{width:20px;height:20px}
+.mission .step button{min-height:38px;width:38px}
+.mission .goal-h,.outside .goal-h{font-size:15px}
+.outside{padding-block:0}
+.outside section{padding-block:8px}
+.outside summary{font-weight:bold}
+.outside summary span{margin-left:auto;font-weight:400}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 0;gap:5px}
+.stats div{display:grid;color:var(--soft);font-size:13px}
+.stats b{font:700 28px Arial;color:var(--green)}
+.stats div:last-child b{color:var(--gold)}
+.brief details{margin-top:12px;border-top:1px solid var(--line)}
+.brief summary{font-size:14px}
+.brief{padding-bottom:6px}
+.upcoming h2{margin-bottom:12px}
+.future{border-top:1px solid var(--line)}
+.future summary{gap:14px;min-height:52px}
+.future .num{color:var(--green);font:bold 14px Arial}
+.future summary span.small{margin-left:auto}
+.future section{padding-block:10px}
+.future section>b{color:#c4e3de;font-size:14px;margin-right:6px}
+.future .goal{grid-template-columns:minmax(0,1fr);min-height:0;padding-block:4px}
+.future .tile{display:none}
+.future .goal-h,.future .tags{font-size:13px}
+.settle .go{min-width:160px}
+.settle p b{font-size:18px;margin-right:12px}
+.settle [data-end="0"]{color:var(--warn)}
+@media(max-width:940px){
+ .plan{grid-template-columns:1fr}
+ .settle .wrap{gap:6px}
+ .settle .go{min-width:0}
+ .settle p span{display:none}
+}
+@media(max-width:620px){
+ .plan .band{display:block;padding:16px}
+ .map-actions{flex-direction:row;flex-wrap:wrap;margin-top:12px;gap:6px}
+ .map-actions a,.switch{display:flex;align-items:center;justify-content:center;font-size:13px;padding:4px 6px;min-height:36px}
+ .switch{flex:1;white-space:nowrap}
+ .switch select{flex:1}
+ .mission,.outside,.areas,.kit,.brief,.upcoming{padding-inline:12px}
+ .mission header{gap:5px}
+ .mission .once{order:4;font-size:12px}
+ .mission .step,.outside .step{grid-column:2/-1}
+ .mission h3{font-size:15px}
+ .settle .wrap{display:grid;grid-template-columns:1fr auto auto;gap:6px}
+ .settle p{display:block;font-size:13px}
+ .settle .wrap button{min-height:36px;padding:4px 10px;font-size:13px}
+ .settle [data-end="0"]{grid-column:1}
+ .settle .go{grid-column:2/4}
+ .settle .wrap [data-end]{min-height:42px}
+ html{scroll-padding-bottom:125px}
+}
+.run-tools{display:flex;align-items:center;gap:12px}
+.run-tools button{margin-left:auto;min-height:34px;padding:5px 10px;font-size:14px}
+.run-tools button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+.preview-names{grid-column:2/-1;font-size:13px;color:var(--soft);margin-bottom:12px}
+.future[open] .preview-names{display:none}
+.future:not([open]) summary{display:grid;padding-top:12px;grid-template-columns:auto auto 1fr auto;gap:8px 14px}
+.mission>.used{margin-top:6px}
+@media(max-width:620px){
+ .run-tools span{display:none}
+ .plan .stack{gap:8px}
+ .outside .step{grid-column:3}
+ .outside .step button{width:32px;min-height:34px}
+ .outside .step output{min-width:42px}
+}
