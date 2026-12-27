@@ -1,0 +1,88 @@
+// node test.mjs  规划算法和导入逻辑的测试
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=['data','planner'].map(f=>fs.readFileSync(new URL(`./src/${f}.js`,import.meta.url),'utf8')).join('\n');
+const names='STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf,wantOf,doneCount,clash';
+const X=vm.runInThisContext(`(()=>{${src}\nreturn {${names}}})()`);
+const {STAGES,CHAIN,TASK,OBJ,KINDS,MAPS,ANY,AVOID,newState,plan,altMaps,settle,encode,decode,recognize,setRing,td,cd,cur,stars,stageDone,STAGE,mainOf,sidesOf}=X;
+const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
+
+// 数据完整性：和 kkrb.net 的环数、星数一致
+assert.deepEqual(STAGES.map(s=>mainOf(s).tasks.length),[7,8,8,6,1]);
+assert.deepEqual(STAGES.map(s=>sidesOf(s).reduce((n,c)=>n+c.tasks.length,0)),[20,35,42,0,7]);
+assert.deepEqual(STAGES.map(s=>sidesOf(s).reduce((n,c)=>n+c.star,0)),[10,24,33,0,7]);
+for(const o of Object.values(OBJ)){assert(KINDS[o.k],o.id);(o.m||[]).forEach(m=>assert(MAPS.includes(m),o.id))}
+
+// 按计划一局局打完，每局都全做成，应当正好按预计局数收工
+function playPerfect(s,label){
+  const p0=plan(s,s.stage); assert(p0.list,label);
+  const t0=performance.now(); plan(s,s.stage); const ms=performance.now()-t0;
+  let n=0, guard=0;
+  while(!stageDone(s,STAGE(s.stage))){
+    assert(guard++<200,label+' 没有收敛');
+    const p=plan(s,s.stage);
+    if(p.now.length){p.now.forEach(id=>TASK[id].o.forEach(o=>s.p[o.id]=o.n));continue}
+    const g=p.list[0]; assert(g,label+' 空计划');
+    const tick={}; g.items.forEach(i=>i.objs.forEach(id=>{const o=OBJ[id];tick[id]=TASK[i.id].once?o.n:Math.min(o.n,s.rate[o.k]||KINDS[o.k].rate||1)}));
+    s=settle(s,g,tick,true).s; n++;
+  }
+  console.log(label.padEnd(22),'预计',String(p0.list.length).padStart(2),'实打',String(n).padStart(2),`${ms.toFixed(0)}ms`,p0.chosen.filter(id=>!CHAIN[id].main).map(id=>CHAIN[id].name+CHAIN[id].star).join(' '));
+  assert(n<=p0.list.length+1,label+' 实打比预计多');
+  return s;
+}
+for(let i=1;i<=5;i++){const s=newState();s.stage=i;playPerfect(s,`阶段${i} 默认`)}
+for(let i=1;i<=3;i++){const s=newState();s.stage=i;s.avoid=['pvp'];const p=plan(s,i);assert(!p.short);p.chosen.forEach(id=>CHAIN[id].main||CHAIN[id].tasks.forEach(t=>t.o.forEach(o=>assert.notEqual(o.k,'pvp'))));playPerfect(s,`阶段${i} 不打玩家`)}
+{const s=newState();s.stage=2;s.avoid=['pvp','boss'];const p=plan(s,2);assert(p.short);assert.equal(p.reach,11)}
+{const s=newState();s.stage=3;s.want={'3B':'must'};const p=plan(s,3);assert(p.chosen.includes('3B'));playPerfect(s,'阶段3 必做狙击')}
+{const s=newState();s.stage=2;s.want=Object.fromEntries(sidesOf(STAGE(2)).map(c=>[c.id,'must']));playPerfect(s,'阶段2 全部必做')}
+
+// 上次那份第三阶段进度：应当还是 8 局左右
+{const s=newState();s.stage=3;s.avoid=['pvp'];[['3M',3],['3C',3],['3E',1],['3F',1],['3G',4],['3H',4]].forEach(([c,i])=>setRing(s,CHAIN[c],i));
+ s.cap=4;const p=plan(s,3);console.log('旧进度 预计',p.list.length);p.list.forEach((g,i)=>console.log(' ',i+1,g.m,g.items.map(x=>TASK[x.id].name).join(' + ')));assert(p.list.length<=8);
+ const alt=altMaps(s,3,p.chosen);assert(alt.length>=2);console.log('  换图',alt.map(x=>x.m+x.n).join(' '))}
+
+// 同一局里不能有冲突，也不能超过区域上限（单个任务本身超过除外）
+for(const cap of [2,3,4,9])for(let i=1;i<=5;i++){const s=newState();s.stage=i;s.cap=cap;plan(s,i).list.forEach(g=>{
+  const a=new Set(g.items.flatMap(x=>x.objs.map(id=>OBJ[id].a).filter(Boolean)));
+  const one=Math.max(...g.items.map(x=>new Set(x.objs.map(id=>OBJ[id].a).filter(Boolean)).size));
+  assert(a.size<=Math.max(cap,one));
+  g.items.forEach(x=>{x.objs.forEach(id=>{const o=OBJ[id];assert(!o.m||o.m.includes(g.m))});g.items.forEach(y=>assert(!X.clash({t:TASK[x.id]},{t:TASK[y.id]})||x===y))});
+})}
+
+// 随机翻车：做一半、撤离失败、换图，都要能重排到完成
+let seed=7; const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+let rounds=0;
+for(let r=0;r<60;r++){
+  let s=newState();s.stage=1+r%5;s.cap=2+r%3;if(r%2&&s.stage<4)s.avoid=['pvp'];
+  let n=0;
+  while(!stageDone(s,STAGE(s.stage))){
+    assert(n++<600,'随机测试没收敛');
+    const p=plan(s,s.stage); assert(p.list&&!p.short);
+    if(p.now.length){p.now.forEach(id=>TASK[id].o.forEach(o=>s.p[o.id]=o.n));continue}
+    const g=p.list[0], tick={}, out=rnd()>.3;
+    g.items.forEach(i=>TASK[i.id].o.forEach(o=>{if(rnd()>.25)tick[o.id]=Math.ceil(rnd()*o.n)}));
+    const q=settle(s,g,tick,out).s;
+    g.items.forEach(({id})=>{const t=TASK[id];if(t.once&&!td(q,t))assert(t.o.every(o=>!q.p[o.id]))});
+    s=q; rounds++;
+    same(decode(encode(s)).p,Object.fromEntries(Object.entries(decode(encode(s)).p)));
+  }
+}
+console.log('随机翻车',rounds,'局全部能重排到完成');
+
+// 进度码往返；坏数据不崩
+{const s=newState();s.stage=3;setRing(s,CHAIN['3M'],3);setRing(s,CHAIN['3C'],5);s.p['3H1.0']=2;s.want={'3B':'no'};s.avoid=['pvp'];s.rate={pvp:2};
+ const c=encode(s),d=decode('https://x.y/#'+c);assert.equal(X.doneCount(d,CHAIN['3M']),3);assert(cd(d,CHAIN['3C']));assert.equal(d.p['3H1.0'],2);same([d.want,d.avoid,d.rate,d.stage],[s.want,s.avoid,s.rate,s.stage]);console.log('进度码长度',c.length);
+ assert.equal(decode('S12-'+'A'.repeat(40)),null);assert.equal(decode('随便写点'),null);
+ const evil='S12-'+Buffer.from(JSON.stringify({v:12,s:99,c:{'3M':1e9,zz:1},o:{'3H1.0':-5},w:{'3B':'<img>'},a:['toString','pvp'],k:'x',r:{pvp:'<b>'},d:'<script>'})).toString('base64url');
+ const e=decode(evil);assert.equal(e.stage,5);assert(cd(e,CHAIN['3M']));same(e.want,{});same(e.avoid,['pvp']);assert.equal(e.due,newState().due)}
+
+// 识别游戏文字
+{const r=recognize('赛季主线 破碎音符 0/3\n过河卒-2\n博物馆幽灵－4 进行中\n精致人生 5\n拾荒者-5 0/2\n在航天基地机密行动中，前往中控区二楼控制中心内指定地点','doing');
+ same(Object.entries(r.rings).sort(),Object.entries({'3M':3,'3E':1,'3C':3,'3G':4,'3H':4}).sort());assert.equal(r.stage,3)}
+{const r=recognize('破碎音付\n旧钢琴 已完成','doing');assert.equal(r.rings['3M'],3)} // 认错一个字
+{const r=recognize('过河卒-3','done');assert.equal(r.rings['3E'],3)}
+{const r=recognize('博物强识：风卷残云 2','doing');assert.equal(r.rings['3H'],1)}
+{assert.equal(recognize('今天天气不错\n去吃饭','doing'),null)}
+for(const t of Object.values(TASK)){const r=recognize(t.name,'doing');assert(r,t.name);assert.equal(r.rings[t.c.id],t.i,t.name)}
+console.log('全部通过');
