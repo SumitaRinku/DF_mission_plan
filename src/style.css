@@ -559,6 +559,12 @@ html{scroll-padding-block:110px 90px}
  .mission header h3{flex:1}
  .mission .type{padding:0 8px}
 }
+/* 双栏较窄时缩小任务名，避免星级单独换行 */
+@media(min-width:821px) and (max-width:939px),(min-width:1021px) and (max-width:1139px){
+ .entry>button{padding-right:0}
+ .entry button b{font-size:14px}
+ .entry select{width:39%;padding-right:24px;background-position:right 8px center}
+}
 @media(min-width:821px) and (max-width:1020px){
  .workspace{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
  .rings{gap:4px}
