@@ -37,7 +37,7 @@ function mapSelect(g){
     }
   }
   if(alternatives.length<2)return '';
-  return `<label class="switch">换图<select data-switchmap aria-label="更换地图，显示赛季预计总局数">${alternatives.map(({m,n})=>`<option value="${m}">${m}（${n} 局）</option>`).join('')}</select></label>`;
+  return `<label class="switch">换图<select data-switchmap data-f="switchmap" aria-label="更换地图，显示赛季预计总局数">${alternatives.map(({m,n})=>`<option value="${m}">${m}（${n} 局）</option>`).join('')}</select></label>`;
 }
 function prep(g){
   const buys=new Map(), lines=new Set();

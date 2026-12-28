@@ -13,7 +13,13 @@
   --green:#0ff796;--ongreen:#04190f;--gold:#f2c14e;--warn:#ff7a66;--purple:#b795ff;--blue:#6db4ff;
   --head:Head,"MiSans Heavy","Microsoft YaHei UI","PingFang SC",sans-serif}
 *{box-sizing:border-box;min-width:0}
-html{scrollbar-color:var(--line) var(--ground)}
+html{scrollbar-gutter:stable}
+/* 细滚动条。支持 ::-webkit-scrollbar 的浏览器不能同时设置标准属性，否则会退回带箭头的样式 */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#3b5058;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:#5b767f}
+::-webkit-scrollbar-corner{background:none}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#3b5058 transparent}}
 body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.6 "MiSans","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;overflow-wrap:anywhere}
 h1,h2,h3,p,ul,ol,fieldset{margin:0;padding:0;border:0}
 ul,ol{list-style:none}
@@ -22,7 +28,7 @@ h2{font-size:22px}
 h2+p{margin-top:6px}
 h3{font-size:16px;font-weight:700;line-height:1.4}
 a{color:var(--ink)}
-button,input,textarea{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:1px solid var(--line);border-radius:0;min-height:44px;padding:8px 16px;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--green)}
 button:disabled{opacity:.4;cursor:default}
@@ -30,7 +36,33 @@ button:disabled{opacity:.4;cursor:default}
 .go:hover:not(:disabled){background:#7bffc6;border-color:#7bffc6}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .go:focus-visible{outline-color:var(--ink)}
-input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--green);flex:none}
+/* 复选框和单选框 */
+input:is([type=checkbox],[type=radio]){appearance:none;width:20px;height:20px;margin:0;flex:none;display:grid;place-items:center;background:#091215;border:1px solid #678084;cursor:pointer}
+input[type=radio]{border-radius:50%}
+:is(label:hover>input,input:hover):is([type=checkbox],[type=radio]),input:is([type=checkbox],[type=radio]):checked{border-color:var(--green)}
+input[type=checkbox]:checked{background:var(--green)}
+input[type=checkbox]:checked:after{content:"✓";font-weight:bold;line-height:1;color:var(--ground)}
+input[type=radio]:checked:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--green)}
+/* 下拉框：箭头自绘。展开列表在支持 base-select 的浏览器中使用站内样式，其余浏览器显示系统列表 */
+select{appearance:none;min-height:36px;padding:5px 30px 5px 10px;border:1px solid #44545a;border-radius:0;font-size:14px;line-height:1.5;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:#0d171c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23a3b6ba' stroke-width='1.8'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center/12px}
+select:hover{border-color:var(--green)}
+option{background:#101b20;color:var(--ink)}
+@supports (appearance:base-select){
+  select,::picker(select){appearance:base-select}
+  select{align-items:center}
+  /* 当前项过长时显示省略号，需要通过 selectedcontent 设置 */
+  select>button{all:unset;flex:1;min-width:0;overflow:hidden}
+  selectedcontent{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  select:open{border-color:var(--green)}
+  select::picker-icon{display:none}
+  ::picker(select){margin-block:4px;padding:4px;border:1px solid #52666d;border-radius:0;background:#101b20;color:var(--ink);box-shadow:0 10px 30px #000a;max-height:min(420px,60dvh);overflow:auto}
+  option{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px 6px 10px;background:none;font-size:14px;white-space:nowrap;cursor:pointer;border-left:3px solid transparent}
+  option:is(:hover,:focus-visible){background:var(--raise);outline:none}
+  option:checked{color:var(--green);font-weight:700;background:#143a30;border-left-color:var(--green)}
+  option:checked:is(:hover,:focus-visible){background:#1b4c3f}
+  option::checkmark{display:none}
+}
 input[type=number],input[type=date],textarea{background:var(--ground);border:1px solid var(--line);border-radius:0;min-height:44px;padding:8px 10px;width:100%}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,3vw,32px)}
 .soft{color:var(--soft)} .small{font-size:14px}
@@ -167,7 +199,8 @@ details[open]>summary::before{transform:translateX(-2px) rotate(90deg)}
 .pick li.no h3{color:var(--soft)}
 .used{color:var(--green);font-size:14px;font-weight:400}
 .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 6px}
-.tabs button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+/* 当前分页和默认意向用暗绿，手动选定的意向用亮绿 */
+.tabs button[aria-pressed=true],.seg [data-want=ok][aria-pressed=true]{background:#143a30;border-color:#2b9a70;color:var(--green);font-weight:700}
 .alert{border-left:3px solid var(--warn);padding:4px 0 4px 14px;margin:12px 0}
 .alert button{margin:8px 8px 0 0}
 
@@ -181,7 +214,8 @@ dialog>*+*{margin-top:14px}
 fieldset{display:flex;flex-wrap:wrap;gap:0 20px;align-items:center}
 legend{padding:0;float:left;width:100%}
 .row-btn{display:flex;gap:10px;flex-wrap:wrap}
-.row-btn .go{min-width:140px}
+.row-btn .go{min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.row-btn .go svg{width:20px;height:20px}
 #impres ul{border-top:1px solid var(--line)}
 #impres li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .code{word-break:break-all;background:var(--ground);border:1px solid var(--line);padding:10px;font-size:14px;margin-bottom:8px;max-height:120px;overflow:auto}
@@ -219,7 +253,7 @@ legend{padding:0;float:left;width:100%}
 /* 赛季界面 */
 :root{--ground:#090f12;--panel:#141e23;--raise:#202f35;--line:#314249;--green:#26f3a2}
 body{background:radial-gradient(ellipse at 55% 0,#17333766,transparent 72%),var(--ground);background-attachment:fixed}
-.top,.dock{background:#0c1418f7}
+.top,.dock{background:#0c1418}
 .bar h1,.bar button,.season,.metrics,.section-title,.section-title h2{display:flex;align-items:center;gap:9px}
 /* 官网横版图左侧为游戏标志，右侧为版本题字。保留原图比例。 */
 .brand{display:block;overflow:hidden;width:124px;flex:none}
@@ -269,10 +303,6 @@ main{padding-top:22px}
 .rings{gap:6px;margin-bottom:14px}
 .rings button{background:#0e181d;min-height:38px}
 .rings [aria-pressed=true]:not(.fin){box-shadow:0 0 15px #26f3a21a}
-.goal input[type=checkbox]{appearance:none;background:#091215;border:1px solid #678084;display:grid;place-items:center}
-.goal input:checked{background:var(--green);border-color:var(--green)}
-.goal input:checked:after{content:"✓";font-weight:bold;color:var(--ground)}
-.goal:hover input{border-color:var(--green)}
 #next{position:sticky;bottom:0;z-index:4}
 .dock .go{min-width:220px;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px)}
 .dock .go:after{content:" »";margin-left:12px;font:bold 20px Arial}
@@ -353,11 +383,10 @@ main{padding-top:22px}
 .entry,.intent,.collector{display:flex;align-items:center;gap:10px}
 .entry{padding-right:12px;border-left:3px solid transparent}
 .entry[data-active=true]{border-left-color:var(--green);background:linear-gradient(105deg,#154036,#142a2c)}
-.entry button{flex:1;display:grid;text-align:left;gap:2px;padding:9px 12px;border:none;line-height:1.4}
+.entry>button{flex:1;display:grid;text-align:left;gap:2px;padding:9px 12px;border:none;line-height:1.4}
 .entry button:hover b,.entry[data-active=true] b{color:var(--green)}
-.entry span,.entry select{font-size:13px}
-.entry select{background:#0d171c;color:var(--ink);width:40%;border:1px solid #44545a;padding:6px;cursor:pointer;min-height:36px;text-overflow:ellipsis}
-.entry select:hover{border-color:var(--green)}
+.entry span{font-size:13px}
+.entry select{width:44%;font-size:13px}
 .entry>span{flex:none}
 .detail{position:sticky;top:80px;padding:20px}
 .detail .head{margin-bottom:14px}
@@ -393,7 +422,7 @@ html{scroll-padding-block:110px 90px}
  .side aside{grid-row:1}
  .preferences{padding:14px}
  .detail{top:112px}
- .entry select{width:38%}
+ .entry select{width:42%}
  .seg button{padding-inline:10px}
 }
 @media(max-width:820px){
@@ -404,8 +433,7 @@ html{scroll-padding-block:110px 90px}
  .collector .seg{margin-left:auto}
  .collector button{min-width:36px}
  .overview h2{font-size:clamp(21px,4vw,32px)}
- .entry button{padding:8px}
- .entry select{width:44%}
+ .entry>button{padding:8px}
  .tabs button{padding:6px 8px;font-size:14px;flex:auto}
  .side{gap:12px}
  .checks{grid-template-columns:repeat(2,1fr);font-size:14px}
@@ -450,7 +478,9 @@ html{scroll-padding-block:110px 90px}
 .map-actions,.switch{display:flex;align-items:center;gap:8px}
 .map-actions{flex-direction:column;align-items:stretch}
 .map-actions a,.switch{background:#091319dc;border:1px solid #8fa8ae88;padding:5px 10px;text-decoration:none;font-size:14px;text-align:center}
-.switch select{background:var(--panel);border:none;padding:5px;color:var(--ink);font:inherit;cursor:pointer}
+.switch{padding:0 0 0 10px}
+.switch:hover{border-color:var(--green)}
+.switch select{border:0;background-color:transparent}
 .areas,.kit,.mission,.brief,.outside,.upcoming{background:var(--panel);border:1px solid #2c3c43;padding:14px 18px}
 .areas,.kit{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;font-size:14px;padding-block:10px}
 .areas b{color:var(--green)}
@@ -496,7 +526,7 @@ html{scroll-padding-block:110px 90px}
  .plan .band{display:block;padding:16px}
  .map-actions{flex-direction:row;flex-wrap:wrap;margin-top:12px;gap:6px}
  .map-actions a,.switch{display:flex;align-items:center;justify-content:center;font-size:13px;padding:4px 6px;min-height:36px}
- .switch{flex:1;white-space:nowrap}
+ .switch{flex:1;white-space:nowrap;padding:0 0 0 8px}
  .switch select{flex:1}
  .mission,.outside,.areas,.kit,.brief,.upcoming{padding-inline:12px}
  .mission header{gap:5px}
@@ -547,7 +577,7 @@ html{scroll-padding-block:110px 90px}
 @media(max-width:620px){
  .entry .chain-code{font-size:12px;padding:0 3px;margin-right:5px}
  .entry button b{font-size:14px}
- .entry select{width:38%;font-size:12px}
+ .entry select{width:45%;padding:5px 24px 5px 8px;background-position:right 8px center}
  .mission header h3{flex:1}
  .mission .type{padding:2px 8px 2px 5px}
  .mission button[data-fill]{padding-inline:6px}
@@ -566,7 +596,8 @@ html{scroll-padding-block:110px 90px}
 #dlg-atlas[open]{display:flex;flex-direction:column}
 #dlg-atlas .head{margin:0}
 #dlg-atlas .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
-#dlg-atlas :is(input,select){font:inherit;min-width:0;padding:8px;background:var(--ground);border:1px solid var(--line);color:var(--ink)}
+#dlg-atlas .filters>*{min-height:42px}
+#dlg-atlas input{padding:8px 10px;background:var(--ground);border:1px solid #44545a;border-radius:0;font-size:14px}
 #dlg-atlas output{color:var(--green);font-size:14px;min-height:1.6em}
 #dlg-atlas .samples{padding:2px 8px 6px 2px;flex:1;margin-top:4px;max-height:none}
 #dlg-atlas .samples section div{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}
@@ -580,7 +611,7 @@ html{scroll-padding-block:110px 90px}
 @media(max-width:540px){
  #dlg-atlas{padding:12px}
  #dlg-atlas .filters{grid-template-columns:1fr 1fr}
- #dlg-atlas input{grid-column:1/-1}
+ #dlg-atlas input{grid-column:1/-1;font-size:16px}
  #dlg-atlas output{min-height:3.2em}
  #dlg-atlas .samples section div{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
 }
@@ -588,8 +619,8 @@ html{scroll-padding-block:110px 90px}
  .acts button{padding-inline:5px;font-size:13px}
  .bar h1>span+span{font-size:14px}
 }
-.contract-status,.mission [data-accept]{background:#0d171c;color:var(--ink);border:1px solid #44545a;padding:5px 8px;cursor:pointer;min-height:34px;font-size:13px}
-.entry .contract-status{width:96px;margin-right:8px}
+.mission [data-accept]{background:#0d171c;padding:5px 8px;min-height:34px;font-size:13px}
+.entry .contract-status{width:96px}
 .contract-status[data-status=accepted],.mission [data-accept]{color:var(--green);border-color:#30866b}
 .contract-status[data-status=locked]{color:var(--soft)}
 .contract-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1627,7 +1658,7 @@ function rosterRow(c,active){
     <button data-inspect="${c.id}" data-f="inspect${c.id}" aria-pressed="${active}"><b>${chainTag(c)}${name} ${!c.main&&!c.s.pick?`<small class="gold">${c.star}★</small>`:''}</b>
       <span class="${t?'soft':'used'}">${sub}</span></button>
     ${c.s.pick?contractStatus(c):
-      `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节">${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1}　${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
+      `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节"><button><selectedcontent></selectedcontent></button>${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1}　${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
   </div>`;
 }
 function detail(c){
@@ -1740,7 +1771,7 @@ function mapSelect(g){
     }
   }
   if(alternatives.length<2)return '';
-  return `<label class="switch">换图<select data-switchmap aria-label="更换地图，显示赛季预计总局数">${alternatives.map(({m,n})=>`<option value="${m}">${m}（${n} 局）</option>`).join('')}</select></label>`;
+  return `<label class="switch">换图<select data-switchmap data-f="switchmap" aria-label="更换地图，显示赛季预计总局数">${alternatives.map(({m,n})=>`<option value="${m}">${m}（${n} 局）</option>`).join('')}</select></label>`;
 }
 function prep(g){
   const buys=new Map(), lines=new Set();
@@ -1865,7 +1896,7 @@ function draw(){
   closePreview();
   refreshRoute();
   P=A.tab!=='plan'&&STAGE(A.s.stage).pick?route.contract:route;
-  const key=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.f:null;
+  const key=document.activeElement?.closest('[data-f]')?.dataset.f; // 下拉列表展开时，焦点在 option 上
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===A.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const msg=(A.msg||[]).concat(saveOk?[]:['无法保存本地进度。关闭页面前，请在“分享”中复制进度码。']);
   $('msg').innerHTML=msg.length?`<div class="note"><div class="wrap"><ul>${msg.map(m=>`<li>${m}</li>`).join('')}</ul>${A.hist.length?'<button data-undo data-f="undo">撤销</button>':''}<button data-ok data-f="ok">关闭</button></div></div>`:'';

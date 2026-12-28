@@ -30,7 +30,7 @@ function draw(){
   closePreview();
   refreshRoute();
   P=A.tab!=='plan'&&STAGE(A.s.stage).pick?route.contract:route;
-  const key=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.f:null;
+  const key=document.activeElement?.closest('[data-f]')?.dataset.f; // 下拉列表展开时，焦点在 option 上
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===A.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const msg=(A.msg||[]).concat(saveOk?[]:['无法保存本地进度。关闭页面前，请在“分享”中复制进度码。']);
   $('msg').innerHTML=msg.length?`<div class="note"><div class="wrap"><ul>${msg.map(m=>`<li>${m}</li>`).join('')}</ul>${A.hist.length?'<button data-undo data-f="undo">撤销</button>':''}<button data-ok data-f="ok">关闭</button></div></div>`:'';

@@ -42,7 +42,7 @@ function rosterRow(c,active){
     <button data-inspect="${c.id}" data-f="inspect${c.id}" aria-pressed="${active}"><b>${chainTag(c)}${name} ${!c.main&&!c.s.pick?`<small class="gold">${c.star}★</small>`:''}</b>
       <span class="${t?'soft':'used'}">${sub}</span></button>
     ${c.s.pick?contractStatus(c):
-      `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节">${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1}　${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
+      `<select data-f="jump${c.id}" data-jump="${c.id}" aria-label="${name}当前环节"><button><selectedcontent></selectedcontent></button>${c.tasks.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${i+1}　${x.name}</option>`).join('')}<option value="${c.tasks.length}" ${!t?'selected':''}>已完成</option></select>`}
   </div>`;
 }
 function detail(c){
